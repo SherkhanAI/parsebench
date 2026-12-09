@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "parsebench"
+version = "0.1.0"
+description = "Vendor-neutral CLI optimizer & eval harness for Document Parsing (DLA x Rectification x OCR/VLM x Config Knobs)."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Sherkhan Umurzak" }]
+keywords = ["ocr", "document-parsing", "vlm", "dla", "evals", "cli", "mlx", "vllm"]
+dependencies = [
+  "typer>=0.12.0",
+  "rich>=13.7.0",
+  "pypdfium2>=4.30.0",
+  "pillow>=10.3.0",
+  "rapidfuzz>=3.9.0",
+  "pyyaml>=6.0.1",
+  "pydantic>=2.7.0",
+]
+
+[project.optional-dependencies]
+mlx = ["mlx>=0.20.0", "mlx-vlm>=0.1.0"]
+torch = ["torch>=2.2.0", "transformers>=4.48.0", "huggingface-hub>=0.26.0"]
+cv = ["opencv-python-headless>=4.9.0", "numpy>=1.26.0"]
+api = ["httpx>=0.27.0"]
+all = [
+  "parsebench[mlx,torch,cv,api]",
+]
+
+[project.scripts]
+parsebench = "parsebench.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/parsebench"]
