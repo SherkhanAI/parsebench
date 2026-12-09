@@ -3,11 +3,13 @@
 > Terminal & agent-native CLI optimizer for **Document Parsing** (`DLA × Rectification × OCR/VLM × Vision-Token Knobs`) — built with `<noun> <verb> --json` ergonomics inspired by `higgsfield-ai/cli`.
 
 ```text
-   █▀▀██▄   █▀▀▄ ▄▀▀▄ █▀▀▄ ▄▀▀▀ █▀▀▀ █▀▀▄ █▀▀▀ █▄  █ ▄▀▀▀ █  █  v0.1.0
-  ▀▀▀▀▀▀▀▀  █▀▀  █▀▀█ █▀█   ▀▀▄ █▀▀  █▀▀▄ █▀▀  █ ▀▄█ █    █▀▀█
-   █▀▄▀▀█   █    █  █ █  █ ▄▄▄▀ █▄▄▄ █▄▄▀ █▄▄▄ █   █ ▀▄▄▄ █  █
+   ____   _    ____  ____  _____  ____  _____ _   _  ____ _   _   v0.2.0
+  |  _ \ / \  |  _ \/ ___|| ____|| __ )| ____| \ | |/ ___| | | |
+  | |_) / _ \ | |_) \___ \|  _|  |  _ \|  _| |  \| | |   | |_| |
+  |  __/ ___ \|  _ < ___) | |___ | |_) | |___| |\  | |___|  _  |
+  |_| /_/   \_\_| \_\____/|_____||____/|_____|_| \_|\____|_| |_|
 
-  Document Parsing Eval & Pipeline Optimizer  ·  DLA × Rectify × OCR/VLM
+  Document Parsing Eval & Pipeline Optimizer  |  DLA x Rectify x OCR/VLM
 ```
 
 Benchmark combinations on **your own private PDFs or scans** locally (Apple Silicon MLX, PyTorch DLA, OpenCV Quad Homography) or via any OpenAI-compatible Vision API (vLLM, OpenRouter, OpenAI), inspect results in a standalone single-file HTML A/B Arena (with **Blind Human Voting** for scans without Ground Truth), and export the winning production `pipeline.py` in one command.
@@ -42,9 +44,20 @@ pip install "git+https://github.com/SherkhanAI/parsebench"
 
 ## Quickstart
 
+### Zero-Typing Interactive Mode (Recommended for Humans)
+
+Just run `parsebench` — pick your PDF/image via **macOS Finder**, the built-in **arrow-key file browser**, or auto-discovered nearby files, toggle models with `Space`, view the HTML A/B Arena, and export the winner with one keypress:
+
 ```bash
-# 1. Pixel-art welcome screen & hardware status
 parsebench
+```
+
+Or run `parsebench eval run` with no path argument to jump straight into the document picker.
+
+### Command Mode (Scripts & Power Users)
+
+```bash
+# 1. Check hardware & installed backends
 parsebench doctor
 
 # 2. Browse curated workflows & model presets

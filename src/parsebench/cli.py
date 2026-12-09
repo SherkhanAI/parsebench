@@ -1,9 +1,11 @@
-"""parsebench — Higgsfield-style terminal & agent-native CLI for Document Parsing evals."""
+"""parsebench — Interactive & agent-native CLI optimizer for Document Parsing."""
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
+import platform
 import subprocess
 import sys
 import tempfile
@@ -12,7 +14,6 @@ from pathlib import Path
 from typing import Any
 
 import typer
-from rich.console import Console
 
 from parsebench import __version__
 from parsebench.exporter import export_pipeline
@@ -24,25 +25,27 @@ from parsebench.ui import (
     CORAL,
     CREAM,
     ORANGE,
-    detect_environment,
+    STONE,
+    console,
     render_arena_footer,
+    render_banner,
     render_combo_header,
-    render_dataset_inspect,
-    render_doctor,
+    render_doctor_table,
     render_export_panel,
+    render_hardware_line,
     render_init_done,
     render_leaderboard,
-    render_model_list,
+    render_manifest_table,
+    render_models_table,
     render_page_event,
-    render_welcome,
-    render_workflow_list,
+    render_workflows_table,
     step_header,
 )
 from parsebench.workflows import BUILTIN_WORKFLOWS
 
 app = typer.Typer(
     name="parsebench",
-    help="Terminal & agent-native CLI optimizer for Document Parsing (DLA x Rectify x OCR/VLM x Knobs).",
+    help="Interactive & agent-native CLI optimizer for Document Parsing (DLA x Rectify x OCR/VLM x Knobs).",
     rich_markup_mode="rich",
 )
 model_app = typer.Typer(help="Inspect built-in OCR/VLM combination presets and parameters.", no_args_is_help=True)
@@ -57,7 +60,29 @@ app.add_typer(dataset_app, name="dataset")
 app.add_typer(eval_app, name="eval")
 app.add_typer(pipeline_app, name="pipeline")
 
-console = Console()
+
+def _has_mod(name: str) -> bool:
+    return importlib.util.find_spec(name) is not None
+
+
+def _collect_doctor_info() -> dict[str, Any]:
+    return {
+        "version": __version__,
+        "python": sys.version.split()[0],
+        "os": platform.system(),
+        "arch": platform.machine(),
+        "backends": {
+            "mlx": _has_mod("mlx_vlm"),
+            "torch_dla": _has_mod("torch") and _has_mod("transformers"),
+            "opencv_quad": _has_mod("cv2"),
+            "openai_compat_api": _has_mod("httpx"),
+        },
+        "env_keys": {
+            "OPENAI_API_KEY": bool(os.environ.get("OPENAI_API_KEY")),
+            "OPENROUTER_API_KEY": bool(os.environ.get("OPENROUTER_API_KEY")),
+            "PARSEBENCH_API_KEY": bool(os.environ.get("PARSEBENCH_API_KEY")),
+        },
+    }
 
 
 @app.callback(invoke_without_command=True)
@@ -65,12 +90,28 @@ def main(
     ctx: typer.Context,
     version: bool = typer.Option(False, "--version", "-V", help="Show version and exit.", is_eager=True),
 ) -> None:
-    """Show the branded pixel-art welcome screen when invoked with no subcommand."""
+    """Launch the zero-typing interactive wizard when invoked with no subcommand."""
     if version:
         console.print(f"[bold {ORANGE}]parsebench[/] [bold {CREAM}]v{__version__}[/]")
         raise typer.Exit()
     if ctx.invoked_subcommand is None:
-        render_welcome(console, version=__version__)
+        info = _collect_doctor_info()
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            from parsebench.wizard import run_interactive_wizard
+
+            try:
+                run_interactive_wizard(
+                    doctor_info=info,
+                    run_eval_fn=eval_run,
+                    export_fn=pipeline_export,
+                    doctor_fn=doctor,
+                )
+            except KeyboardInterrupt:
+                console.print(f"\n[{STONE}]Cancelled.[/]")
+        else:
+            render_banner(compact=True)
+            render_hardware_line(info)
+            console.print(f"  [{STONE}]Non-interactive shell detected. Run[/] [bold {ORANGE}]parsebench --help[/] [{STONE}]or pass[/] [bold {CREAM}]--json[/]")
 
 
 def _emit_json(data: Any) -> None:
@@ -82,6 +123,20 @@ def _emit_json(data: Any) -> None:
 def _avg(vals: list[float | None]) -> float | None:
     clean = [v for v in vals if v is not None]
     return round(sum(clean) / len(clean), 1) if clean else None
+
+
+def _resolve_doc_path(path: Path | None, as_json: bool) -> Path:
+    """Use explicit path or launch arrow-key / Finder picker when omitted in TTY."""
+    if path is not None:
+        return path
+    if as_json or not sys.stdin.isatty():
+        raise typer.BadParameter("Provide a path to a PDF file, image, or directory.")
+    from parsebench.wizard import pick_document_interactive
+
+    picked = pick_document_interactive()
+    if picked is None:
+        raise typer.Exit(0)
+    return picked
 
 
 def _summarize_runs(
@@ -173,10 +228,6 @@ def _summarize_runs(
     return rows, combos, manifest, records
 
 
-def _print_leaderboard(rows: list[dict], work_dir: Path) -> None:
-    render_leaderboard(console, rows, work_dir)
-
-
 # ── Top-level utility commands ───────────────────────────────────────────────
 
 @app.command()
@@ -184,12 +235,11 @@ def doctor(
     as_json: bool = typer.Option(False, "--json", help="Machine-readable JSON output for AI agents"),
 ) -> None:
     """Detect hardware (Apple MLX / MPS / CUDA), installed backends, and API keys."""
-    info = detect_environment()
+    info = _collect_doctor_info()
     if as_json:
         _emit_json(info)
         return
-
-    render_doctor(console, info)
+    render_doctor_table(info)
 
 
 @app.command()
@@ -206,7 +256,7 @@ def init(
     if as_json:
         _emit_json({"created": str(out.resolve()), "languages": langs, "combos": pids})
     else:
-        render_init_done(console, out, langs, pids)
+        render_init_done(out, langs, pids)
 
 
 # ── model list / get ─────────────────────────────────────────────────────────
@@ -221,8 +271,7 @@ def model_list(
     if as_json:
         _emit_json([c.model_dump(exclude_none=True) for c in items])
         return
-
-    render_model_list(console, items)
+    render_models_table(items)
 
 
 @model_app.command("get")
@@ -252,8 +301,7 @@ def workflow_list(
     if as_json:
         _emit_json([w.model_dump() for w in items])
         return
-
-    render_workflow_list(console, items)
+    render_workflows_table(items)
 
 
 @workflow_app.command("get")
@@ -275,7 +323,7 @@ def workflow_get(
 
 @dataset_app.command("inspect")
 def dataset_inspect(
-    path: Path = typer.Argument(..., help="PDF file, image file, or directory of documents"),
+    path: Path | None = typer.Argument(None, help="PDF file, image, or folder (omit to pick interactively)"),
     out: Path = typer.Option(Path(".parsebench"), "--out", "-o", help="Output workspace directory"),
     sample: int = typer.Option(6, "--sample", "-n", help="Number of hardest pages to sample"),
     dpi: int = typer.Option(150, "--dpi", help="PDF render DPI (150-200 recommended)"),
@@ -283,23 +331,23 @@ def dataset_inspect(
     as_json: bool = typer.Option(False, "--json", help="Machine-readable JSON output"),
 ) -> None:
     """Scan documents, classify digital-clean/dirty-cmap/scanned pages, and sample hardest pages."""
+    doc_path = _resolve_doc_path(path, as_json=as_json)
     explicit = [int(x.strip()) for x in pages.split(",") if x.strip()] if pages else None
-    manifest = inspect_documents(path, out, sample_pages=sample, dpi=dpi, explicit_pages=explicit)
+    manifest = inspect_documents(doc_path, out, sample_pages=sample, dpi=dpi, explicit_pages=explicit)
     if as_json:
         _emit_json({
             "work_dir": str(out.resolve()),
             "pages": [m.model_dump(exclude={"gt_text"}) for m in manifest],
         })
         return
-
-    render_dataset_inspect(console, manifest, out)
+    render_manifest_table(manifest, out)
 
 
 # ── eval run / report ────────────────────────────────────────────────────────
 
 @eval_app.command("run")
 def eval_run(
-    path: Path = typer.Argument(..., help="PDF file, image file, or folder of documents"),
+    path: Path | None = typer.Argument(None, help="PDF file, image, or folder (omit to pick interactively)"),
     workflow: str | None = typer.Option(None, "--workflow", "-w", help="Named workflow (see `parsebench workflow list`)"),
     combos: str | None = typer.Option(None, "--combos", "-c", help="Comma-separated preset IDs (overrides workflow)"),
     config: Path | None = typer.Option(None, "--config", help="Optional parsebench.yaml config"),
@@ -315,6 +363,7 @@ def eval_run(
     as_json: bool = typer.Option(False, "--json", help="Machine-readable JSON output for agents"),
 ) -> None:
     """Run combination evals in isolated subprocesses, score GT + zero-label health, and generate HTML Arena."""
+    doc_path = _resolve_doc_path(path, as_json=as_json)
     out.mkdir(parents=True, exist_ok=True)
     wf = BUILTIN_WORKFLOWS.get(workflow) if workflow else None
     if workflow and wf is None:
@@ -327,16 +376,29 @@ def eval_run(
 
     explicit = [int(x.strip()) for x in pages.split(",") if x.strip()] if pages else None
     manifest_file = out / "manifest.json"
-    if force or not manifest_file.exists():
+    source_meta_file = out / ".source_meta.json"
+    desired_meta = {
+        "source": str(doc_path.resolve()),
+        "sample": n_sample,
+        "pages": explicit,
+        "dpi": dpi,
+    }
+    same_source = False
+    if manifest_file.exists() and source_meta_file.exists():
+        try:
+            same_source = json.loads(source_meta_file.read_text(encoding="utf-8")) == desired_meta
+        except json.JSONDecodeError:
+            same_source = False
+
+    if force or not manifest_file.exists() or not same_source:
         if not as_json:
-            console.print()
-            step_header(console, 1, 3, f"Sampling up to {n_sample} hardest pages", detail=str(path))
-        manifest = inspect_documents(path, out, sample_pages=n_sample, dpi=dpi, explicit_pages=explicit)
+            step_header(1, 3, f"Sampling up to {n_sample} hardest pages from {doc_path.name}")
+        manifest = inspect_documents(doc_path, out, sample_pages=n_sample, dpi=dpi, explicit_pages=explicit)
+        source_meta_file.write_text(json.dumps(desired_meta, ensure_ascii=False, indent=2), encoding="utf-8")
     else:
         manifest = [PageMeta.model_validate(m) for m in json.loads(manifest_file.read_text(encoding="utf-8"))]
         if not as_json:
-            console.print()
-            step_header(console, 1, 3, f"Reusing cached manifest ({len(manifest)} pages)", detail=str(out))
+            step_header(1, 3, f"Reusing cached manifest ({len(manifest)} pages from {doc_path.name})")
 
     (out / "combos.json").write_text(
         "[\n" + ",\n".join(c.model_dump_json(indent=2) for c in specs) + "\n]\n",
@@ -344,11 +406,11 @@ def eval_run(
     )
 
     if not as_json:
-        step_header(console, 2, 3, f"Running {len(specs)} combos × {len(manifest)} pages", detail="isolated subprocesses")
+        step_header(2, 3, f"Running {len(specs)} combos x {len(manifest)} pages (isolated subprocesses)")
 
     for idx, spec in enumerate(specs, 1):
         if not as_json:
-            render_combo_header(console, idx, len(specs), spec)
+            render_combo_header(idx, len(specs), spec.label, f"{spec.dla}/{spec.rectify}", spec.model_id)
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tf:
             json.dump({
                 "work_dir": str(out.resolve()),
@@ -379,7 +441,7 @@ def eval_run(
                     try:
                         ev = json.loads(line)
                         if ev.get("event") in ("cached", "done"):
-                            render_page_event(console, ev)
+                            render_page_event(ev)
                         continue
                     except json.JSONDecodeError:
                         pass
@@ -391,6 +453,7 @@ def eval_run(
 
     rows, _, _, _ = _summarize_runs(out, max_latency=max_latency, min_num_f1=min_num_f1)
     from parsebench.reporter import build_html_report
+
     html_path = build_html_report(out, out / "report.html")
 
     if as_json:
@@ -402,10 +465,9 @@ def eval_run(
         })
         return
 
-    console.print()
-    step_header(console, 3, 3, "Scoring, consensus anomalies & HTML A/B Arena ready")
-    _print_leaderboard(rows, out)
-    render_arena_footer(console, html_path)
+    step_header(3, 3, "Scoring, consensus anomalies & HTML A/B Arena ready")
+    render_leaderboard(rows, out)
+    render_arena_footer(html_path)
     if open_report:
         webbrowser.open(html_path.resolve().as_uri())
 
@@ -420,13 +482,14 @@ def eval_report(
     """Rebuild leaderboard summary and standalone HTML A/B Arena from cached runs."""
     rows, _, _, _ = _summarize_runs(work_dir)
     from parsebench.reporter import build_html_report
+
     target = out_html or (work_dir / "report.html")
     html_path = build_html_report(work_dir, target)
     if as_json:
         _emit_json({"work_dir": str(work_dir.resolve()), "report_html": str(html_path.resolve()), "winner": rows[0] if rows else None, "leaderboard": rows})
         return
-    _print_leaderboard(rows, work_dir)
-    render_arena_footer(console, html_path)
+    render_leaderboard(rows, work_dir)
+    render_arena_footer(html_path)
     if open_browser:
         webbrowser.open(html_path.resolve().as_uri())
 
@@ -464,8 +527,7 @@ def pipeline_export(
             "files": [str(f.resolve()) for f in files],
         })
         return
-
-    render_export_panel(console, spec, files, out)
+    render_export_panel(spec.label, spec.id, files, out)
 
 
 if __name__ == "__main__":

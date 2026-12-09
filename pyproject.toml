@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "parsebench"
-version = "0.1.0"
-description = "Vendor-neutral CLI optimizer & eval harness for Document Parsing (DLA x Rectification x OCR/VLM x Config Knobs)."
+version = "0.2.0"
+description = "Interactive & agent-native CLI optimizer for Document Parsing (DLA x Rectification x OCR/VLM x Config Knobs)."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
@@ -14,6 +14,7 @@ keywords = ["ocr", "document-parsing", "vlm", "dla", "evals", "cli", "mlx", "vll
 dependencies = [
   "typer>=0.12.0",
   "rich>=13.7.0",
+  "questionary>=2.0.1",
   "pypdfium2>=4.30.0",
   "pillow>=10.3.0",
   "rapidfuzz>=3.9.0",
