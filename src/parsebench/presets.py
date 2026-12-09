@@ -137,7 +137,7 @@ def resolve_combos(names: list[str] | None, config_path: Path | None = None) -> 
         raw = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
         cfg = BenchConfig.model_validate(raw)
         if cfg.combos:
-            if not names:
+            if not names or names == ["auto"]:
                 return cfg.combos
             by_id = {c.id: c for c in cfg.combos}
             return [by_id[n] if n in by_id else BUILTIN_PRESETS[n] for n in names]

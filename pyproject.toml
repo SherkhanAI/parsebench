@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "parsebench"
-version = "0.2.0"
+version = "0.3.0"
 description = "Interactive & agent-native CLI optimizer for Document Parsing (DLA x Rectification x OCR/VLM x Config Knobs)."
 readme = "README.md"
 requires-python = ">=3.11"

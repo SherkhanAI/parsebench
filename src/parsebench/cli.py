@@ -1,11 +1,9 @@
-"""parsebench — Interactive & agent-native CLI optimizer for Document Parsing."""
+"""parsebench — русскоязычный интерактивный и agent-native CLI для подбора и оценки OCR/VLM."""
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
-import platform
 import subprocess
 import sys
 import tempfile
@@ -17,13 +15,16 @@ import typer
 
 from parsebench import __version__
 from parsebench.exporter import export_pipeline
+from parsebench.hardware import profile_hardware
 from parsebench.metrics import apply_consensus_anomalies
 from parsebench.presets import BUILTIN_PRESETS, resolve_combos, write_starter_config
+from parsebench.recommender import recommend_configuration, save_plan_to_yaml
 from parsebench.sampler import inspect_documents
 from parsebench.schema import ComboSpec, PageMeta, RunRecord
 from parsebench.ui import (
     CORAL,
     CREAM,
+    MINT,
     ORANGE,
     STONE,
     console,
@@ -38,6 +39,7 @@ from parsebench.ui import (
     render_manifest_table,
     render_models_table,
     render_page_event,
+    render_recommendation_panel,
     render_workflows_table,
     step_header,
 )
@@ -45,14 +47,14 @@ from parsebench.workflows import BUILTIN_WORKFLOWS
 
 app = typer.Typer(
     name="parsebench",
-    help="Interactive & agent-native CLI optimizer for Document Parsing (DLA x Rectify x OCR/VLM x Knobs).",
+    help="Интерактивный и agent-native CLI для подбора и A/B-оценки моделей парсинга документов.",
     rich_markup_mode="rich",
 )
-model_app = typer.Typer(help="Inspect built-in OCR/VLM combination presets and parameters.", no_args_is_help=True)
-workflow_app = typer.Typer(help="Browse higher-level evaluation workflows.", no_args_is_help=True)
-dataset_app = typer.Typer(help="Inspect and sample hardest pages from PDFs/images.", no_args_is_help=True)
-eval_app = typer.Typer(help="Run combination evals and build interactive HTML A/B Arena reports.", no_args_is_help=True)
-pipeline_app = typer.Typer(help="Export winning combinations as standalone production Python code.", no_args_is_help=True)
+model_app = typer.Typer(help="Каталог встроенных OCR/VLM комбинаций и параметров.", no_args_is_help=True)
+workflow_app = typer.Typer(help="Готовые сценарии оценки (workflows).", no_args_is_help=True)
+dataset_app = typer.Typer(help="Анализ PDF/фото и отбор самых сложных страниц.", no_args_is_help=True)
+eval_app = typer.Typer(help="Запуск оценки комбинаций и генерация HTML A/B-арены.", no_args_is_help=True)
+pipeline_app = typer.Typer(help="Экспорт победителя в готовый Python-код для продакшена.", no_args_is_help=True)
 
 app.add_typer(model_app, name="model")
 app.add_typer(workflow_app, name="workflow")
@@ -61,61 +63,37 @@ app.add_typer(eval_app, name="eval")
 app.add_typer(pipeline_app, name="pipeline")
 
 
-def _has_mod(name: str) -> bool:
-    return importlib.util.find_spec(name) is not None
-
-
-def _collect_doctor_info() -> dict[str, Any]:
-    return {
-        "version": __version__,
-        "python": sys.version.split()[0],
-        "os": platform.system(),
-        "arch": platform.machine(),
-        "backends": {
-            "mlx": _has_mod("mlx_vlm"),
-            "torch_dla": _has_mod("torch") and _has_mod("transformers"),
-            "opencv_quad": _has_mod("cv2"),
-            "openai_compat_api": _has_mod("httpx"),
-        },
-        "env_keys": {
-            "OPENAI_API_KEY": bool(os.environ.get("OPENAI_API_KEY")),
-            "OPENROUTER_API_KEY": bool(os.environ.get("OPENROUTER_API_KEY")),
-            "PARSEBENCH_API_KEY": bool(os.environ.get("PARSEBENCH_API_KEY")),
-        },
-    }
-
-
 @app.callback(invoke_without_command=True)
 def main(
     ctx: typer.Context,
-    version: bool = typer.Option(False, "--version", "-V", help="Show version and exit.", is_eager=True),
+    version: bool = typer.Option(False, "--version", "-V", help="Показать версию и выйти.", is_eager=True),
 ) -> None:
-    """Launch the zero-typing interactive wizard when invoked with no subcommand."""
+    """Запускает интерактивный русскоязычный мастер при вызове без подкоманд."""
     if version:
         console.print(f"[bold {ORANGE}]parsebench[/] [bold {CREAM}]v{__version__}[/]")
         raise typer.Exit()
     if ctx.invoked_subcommand is None:
-        info = _collect_doctor_info()
+        hw = profile_hardware()
         if sys.stdin.isatty() and sys.stdout.isatty():
             from parsebench.wizard import run_interactive_wizard
 
             try:
                 run_interactive_wizard(
-                    doctor_info=info,
+                    hw=hw,
                     run_eval_fn=eval_run,
                     export_fn=pipeline_export,
                     doctor_fn=doctor,
                 )
             except KeyboardInterrupt:
-                console.print(f"\n[{STONE}]Cancelled.[/]")
+                console.print(f"\n[{STONE}]Отменено пользователем.[/]")
         else:
             render_banner(compact=True)
-            render_hardware_line(info)
-            console.print(f"  [{STONE}]Non-interactive shell detected. Run[/] [bold {ORANGE}]parsebench --help[/] [{STONE}]or pass[/] [bold {CREAM}]--json[/]")
+            render_hardware_line(hw.model_dump())
+            console.print(f"  [{STONE}]Неинтерактивный режим. Используйте[/] [bold {ORANGE}]parsebench --help[/] [{STONE}]или флаг[/] [bold {CREAM}]--json[/]")
 
 
 def _emit_json(data: Any) -> None:
-    """Emit pure, parseable JSON to stdout with zero ANSI escapes (agent-native mode)."""
+    """Вывести чистый JSON в stdout без ANSI-кодов (режим для AI-агентов)."""
     sys.stdout.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     sys.stdout.flush()
 
@@ -126,11 +104,11 @@ def _avg(vals: list[float | None]) -> float | None:
 
 
 def _resolve_doc_path(path: Path | None, as_json: bool) -> Path:
-    """Use explicit path or launch arrow-key / Finder picker when omitted in TTY."""
+    """Использовать переданный путь или открыть выбор через Finder/стрелки."""
     if path is not None:
         return path
     if as_json or not sys.stdin.isatty():
-        raise typer.BadParameter("Provide a path to a PDF file, image, or directory.")
+        raise typer.BadParameter("Укажите путь к PDF-файлу, картинке или папке.")
     from parsebench.wizard import pick_document_interactive
 
     picked = pick_document_interactive()
@@ -228,28 +206,62 @@ def _summarize_runs(
     return rows, combos, manifest, records
 
 
-# ── Top-level utility commands ───────────────────────────────────────────────
+# ── Базовые команды: doctor, recommend, init ─────────────────────────────────
 
 @app.command()
 def doctor(
-    as_json: bool = typer.Option(False, "--json", help="Machine-readable JSON output for AI agents"),
+    as_json: bool = typer.Option(False, "--json", help="Чистый JSON для AI-агентов"),
 ) -> None:
-    """Detect hardware (Apple MLX / MPS / CUDA), installed backends, and API keys."""
-    info = _collect_doctor_info()
+    """Анализ компьютера (чип, RAM, GPU, диск), бэкендов и локального кэша моделей."""
+    hw = profile_hardware()
     if as_json:
-        _emit_json(info)
+        _emit_json(hw.model_dump())
         return
-    render_doctor_table(info)
+    render_doctor_table(hw.model_dump())
+
+
+@app.command()
+def recommend(
+    query: str = typer.Argument("", help="Опционально: опишите задачу своими словами, напр. 'сканы на казахском, до 10 сек'"),
+    ram: float | None = typer.Option(None, "--ram", help="Смоделировать другой лимит RAM в GB (напр. 8 или 16)"),
+    use_llm: bool = typer.Option(False, "--llm", help="Подключить мини-LLM советник (mlx_lm / API) поверх правил железа"),
+    llm_model: str | None = typer.Option(None, "--llm-model", help="HF-модель для локального Decision LLM"),
+    save: Path | None = typer.Option(None, "--save", "-o", help="Сохранить подобранную конфигурацию в YAML (напр. parsebench.yaml)"),
+    as_json: bool = typer.Option(False, "--json", help="Чистый JSON для AI-агентов"),
+) -> None:
+    """Проанализировать ПК и подобрать оптимальную конфигурацию OCR/VLM моделей под задачу."""
+    hw = profile_hardware()
+    plan = recommend_configuration(hw, query=query, ram_override_gb=ram, use_llm=use_llm, llm_model=llm_model)
+    saved_path = save_plan_to_yaml(plan, save) if save else None
+
+    if as_json:
+        payload = {
+            "hardware": hw.model_dump(),
+            "recommendation": plan.model_dump(),
+            "saved_yaml": str(saved_path.resolve()) if saved_path else None,
+        }
+        _emit_json(payload)
+        return
+
+    render_recommendation_panel(hw.model_dump(), plan)
+    if saved_path:
+        console.print(f"\n  [{MINT}]+[/] Сохранено в [bold {CREAM}]{saved_path.resolve()}[/]")
+        console.print(f"  [{STONE}]Запуск:[/] [bold {ORANGE}]parsebench eval run --config {saved_path}[/]")
+    else:
+        combo_arg = ",".join(r.combo_id for r in plan.selected)
+        console.print(
+            f"\n  [{STONE}]Быстрый запуск:[/] [bold {ORANGE}]parsebench eval run --combos {combo_arg} --lang {','.join(plan.languages)}[/]"
+        )
 
 
 @app.command()
 def init(
-    out: Path = typer.Option(Path("parsebench.yaml"), "--out", "-o", help="Path to config file"),
-    lang: str = typer.Option("ru,kk", "--lang", help="Comma-separated target languages, e.g. ru,kk"),
-    combos: str = typer.Option("paddle_quad,qwen35_4b,gemma4_1120,granite_500m", "--combos", help="Starter combo IDs"),
-    as_json: bool = typer.Option(False, "--json", help="Machine-readable JSON output"),
+    out: Path = typer.Option(Path("parsebench.yaml"), "--out", "-o", help="Путь к файлу конфигурации"),
+    lang: str = typer.Option("ru,kk", "--lang", help="Целевые языки через запятую, напр. ru,kk"),
+    combos: str = typer.Option("paddle_quad,qwen35_4b,gemma4_1120,granite_500m", "--combos", help="ID стартовых комбинаций"),
+    as_json: bool = typer.Option(False, "--json", help="Чистый JSON"),
 ) -> None:
-    """Generate a starter parsebench.yaml config file."""
+    """Создать стартовый конфиг parsebench.yaml."""
     langs = [x.strip() for x in lang.split(",") if x.strip()]
     pids = [x.strip() for x in combos.split(",") if x.strip()]
     write_starter_config(out, langs, pids)
@@ -263,10 +275,10 @@ def init(
 
 @model_app.command("list")
 def model_list(
-    adapter: str | None = typer.Option(None, "--adapter", help="Filter by adapter: mlx_vlm, openai_compat, mock"),
-    as_json: bool = typer.Option(False, "--json", help="Machine-readable JSON output"),
+    adapter: str | None = typer.Option(None, "--adapter", help="Фильтр: mlx_vlm, openai_compat, mock"),
+    as_json: bool = typer.Option(False, "--json", help="Чистый JSON"),
 ) -> None:
-    """List built-in OCR/VLM combination presets."""
+    """Показать встроенные комбинации OCR/VLM."""
     items = [c for c in BUILTIN_PRESETS.values() if not adapter or c.adapter == adapter]
     if as_json:
         _emit_json([c.model_dump(exclude_none=True) for c in items])
@@ -276,12 +288,12 @@ def model_list(
 
 @model_app.command("get")
 def model_get(
-    model_id: str = typer.Argument(..., help="Preset ID, e.g. paddle_quad or gemma4_1120"),
-    as_json: bool = typer.Option(False, "--json", help="Machine-readable JSON output"),
+    model_id: str = typer.Argument(..., help="ID пресета, напр. paddle_quad или gemma4_1120"),
+    as_json: bool = typer.Option(False, "--json", help="Чистый JSON"),
 ) -> None:
-    """Inspect full parameter schema and knobs for one combination preset."""
+    """Показать полную схему и параметры одной комбинации."""
     if model_id not in BUILTIN_PRESETS:
-        raise typer.BadParameter(f"Unknown model preset '{model_id}'. Run `parsebench model list`.")
+        raise typer.BadParameter(f"Неизвестный пресет '{model_id}'. Посмотрите список: `parsebench model list`.")
     spec = BUILTIN_PRESETS[model_id]
     data = {**spec.model_dump(exclude_none=True), "cache_hash": spec.cache_hash()}
     if as_json:
@@ -294,9 +306,9 @@ def model_get(
 
 @workflow_app.command("list")
 def workflow_list(
-    as_json: bool = typer.Option(False, "--json", help="Machine-readable JSON output"),
+    as_json: bool = typer.Option(False, "--json", help="Чистый JSON"),
 ) -> None:
-    """List curated higher-level evaluation workflows."""
+    """Показать готовые сценарии оценки."""
     items = list(BUILTIN_WORKFLOWS.values())
     if as_json:
         _emit_json([w.model_dump() for w in items])
@@ -306,12 +318,12 @@ def workflow_list(
 
 @workflow_app.command("get")
 def workflow_get(
-    workflow_id: str = typer.Argument(..., help="Workflow ID, e.g. financial-ru-kk"),
-    as_json: bool = typer.Option(False, "--json", help="Machine-readable JSON output"),
+    workflow_id: str = typer.Argument(..., help="ID сценария, напр. financial-ru-kk"),
+    as_json: bool = typer.Option(False, "--json", help="Чистый JSON"),
 ) -> None:
-    """Inspect full workflow parameters and combo matrix."""
+    """Показать параметры и матрицу моделей сценария."""
     if workflow_id not in BUILTIN_WORKFLOWS:
-        raise typer.BadParameter(f"Unknown workflow '{workflow_id}'. Run `parsebench workflow list`.")
+        raise typer.BadParameter(f"Неизвестный сценарий '{workflow_id}'. Посмотрите список: `parsebench workflow list`.")
     w = BUILTIN_WORKFLOWS[workflow_id]
     if as_json:
         _emit_json(w.model_dump())
@@ -323,14 +335,14 @@ def workflow_get(
 
 @dataset_app.command("inspect")
 def dataset_inspect(
-    path: Path | None = typer.Argument(None, help="PDF file, image, or folder (omit to pick interactively)"),
-    out: Path = typer.Option(Path(".parsebench"), "--out", "-o", help="Output workspace directory"),
-    sample: int = typer.Option(6, "--sample", "-n", help="Number of hardest pages to sample"),
-    dpi: int = typer.Option(150, "--dpi", help="PDF render DPI (150-200 recommended)"),
-    pages: str | None = typer.Option(None, "--pages", help="Explicit 1-based PDF pages, e.g. 13,52,148"),
-    as_json: bool = typer.Option(False, "--json", help="Machine-readable JSON output"),
+    path: Path | None = typer.Argument(None, help="PDF, картинка или папка (если не указать — откроется выбор)"),
+    out: Path = typer.Option(Path(".parsebench"), "--out", "-o", help="Рабочая папка результатов"),
+    sample: int = typer.Option(6, "--sample", "-n", help="Сколько самых сложных страниц отобрать"),
+    dpi: int = typer.Option(150, "--dpi", help="DPI рендеринга PDF (рекомендуется 150-200)"),
+    pages: str | None = typer.Option(None, "--pages", help="Конкретные страницы (с 1), напр. 13,52,148"),
+    as_json: bool = typer.Option(False, "--json", help="Чистый JSON"),
 ) -> None:
-    """Scan documents, classify digital-clean/dirty-cmap/scanned pages, and sample hardest pages."""
+    """Проанализировать документы и отобрать самые сложные страницы."""
     doc_path = _resolve_doc_path(path, as_json=as_json)
     explicit = [int(x.strip()) for x in pages.split(",") if x.strip()] if pages else None
     manifest = inspect_documents(doc_path, out, sample_pages=sample, dpi=dpi, explicit_pages=explicit)
@@ -347,31 +359,31 @@ def dataset_inspect(
 
 @eval_app.command("run")
 def eval_run(
-    path: Path | None = typer.Argument(None, help="PDF file, image, or folder (omit to pick interactively)"),
-    workflow: str | None = typer.Option(None, "--workflow", "-w", help="Named workflow (see `parsebench workflow list`)"),
-    combos: str | None = typer.Option(None, "--combos", "-c", help="Comma-separated preset IDs (overrides workflow)"),
-    config: Path | None = typer.Option(None, "--config", help="Optional parsebench.yaml config"),
-    out: Path = typer.Option(Path(".parsebench"), "--out", "-o", help="Output run directory"),
-    lang: str | None = typer.Option(None, "--lang", help="Target languages, e.g. ru,kk"),
-    sample: int | None = typer.Option(None, "--sample", "-n", help="Number of hardest pages to sample"),
-    pages: str | None = typer.Option(None, "--pages", help="Explicit 1-based PDF pages, e.g. 13,148"),
-    dpi: int = typer.Option(150, "--dpi", help="PDF render DPI"),
-    max_latency: float | None = typer.Option(None, "--max-latency", help="Latency budget (s/page)"),
-    min_num_f1: float | None = typer.Option(None, "--min-num-f1", help="Min Num-F1 constraint (%)"),
-    force: bool = typer.Option(False, "--force", help="Ignore cache and re-run all pairs"),
-    open_report: bool = typer.Option(False, "--open", help="Open standalone HTML A/B Arena in browser"),
-    as_json: bool = typer.Option(False, "--json", help="Machine-readable JSON output for agents"),
+    path: Path | None = typer.Argument(None, help="PDF, картинка или папка (если не указать — откроется выбор)"),
+    workflow: str | None = typer.Option(None, "--workflow", "-w", help="Готовый сценарий (`parsebench workflow list`)"),
+    combos: str | None = typer.Option(None, "--combos", "-c", help="ID комбинаций через запятую"),
+    config: Path | None = typer.Option(None, "--config", help="Путь к parsebench.yaml"),
+    out: Path = typer.Option(Path(".parsebench"), "--out", "-o", help="Папка результатов"),
+    lang: str | None = typer.Option(None, "--lang", help="Целевые языки, напр. ru,kk"),
+    sample: int | None = typer.Option(None, "--sample", "-n", help="Число отбираемых страниц"),
+    pages: str | None = typer.Option(None, "--pages", help="Конкретные страницы PDF, напр. 13,148"),
+    dpi: int = typer.Option(150, "--dpi", help="DPI рендеринга PDF"),
+    max_latency: float | None = typer.Option(None, "--max-latency", help="Лимит времени (с/стр)"),
+    min_num_f1: float | None = typer.Option(None, "--min-num-f1", help="Мин. точность цифр Num-F1 (%)"),
+    force: bool = typer.Option(False, "--force", help="Игнорировать кэш и пересчитать заново"),
+    open_report: bool = typer.Option(False, "--open", help="Открыть HTML A/B-арену в браузере"),
+    as_json: bool = typer.Option(False, "--json", help="Чистый JSON для агентов"),
 ) -> None:
-    """Run combination evals in isolated subprocesses, score GT + zero-label health, and generate HTML Arena."""
+    """Прогнать комбинации в изолированных подпроцессах, посчитать метрики и собрать HTML-арену."""
     doc_path = _resolve_doc_path(path, as_json=as_json)
     out.mkdir(parents=True, exist_ok=True)
     wf = BUILTIN_WORKFLOWS.get(workflow) if workflow else None
     if workflow and wf is None:
-        raise typer.BadParameter(f"Unknown workflow '{workflow}'")
+        raise typer.BadParameter(f"Неизвестный сценарий '{workflow}'")
 
     langs = [x.strip() for x in lang.split(",") if x.strip()] if lang else (wf.languages if wf else ["ru", "kk"])
     n_sample = sample if sample is not None else (wf.sample_pages if wf else 4)
-    combo_names = [x.strip() for x in combos.split(",") if x.strip()] if combos else (wf.combos if wf else ["auto"])
+    combo_names = [x.strip() for x in combos.split(",") if x.strip()] if combos else (wf.combos if wf else (None if config else ["auto"]))
     specs = resolve_combos(combo_names, config_path=config)
 
     explicit = [int(x.strip()) for x in pages.split(",") if x.strip()] if pages else None
@@ -392,13 +404,13 @@ def eval_run(
 
     if force or not manifest_file.exists() or not same_source:
         if not as_json:
-            step_header(1, 3, f"Sampling up to {n_sample} hardest pages from {doc_path.name}")
+            step_header(1, 3, f"Отбор до {n_sample} самых сложных страниц из {doc_path.name}")
         manifest = inspect_documents(doc_path, out, sample_pages=n_sample, dpi=dpi, explicit_pages=explicit)
         source_meta_file.write_text(json.dumps(desired_meta, ensure_ascii=False, indent=2), encoding="utf-8")
     else:
         manifest = [PageMeta.model_validate(m) for m in json.loads(manifest_file.read_text(encoding="utf-8"))]
         if not as_json:
-            step_header(1, 3, f"Reusing cached manifest ({len(manifest)} pages from {doc_path.name})")
+            step_header(1, 3, f"Используем кэш страниц ({len(manifest)} стр. из {doc_path.name})")
 
     (out / "combos.json").write_text(
         "[\n" + ",\n".join(c.model_dump_json(indent=2) for c in specs) + "\n]\n",
@@ -406,7 +418,7 @@ def eval_run(
     )
 
     if not as_json:
-        step_header(2, 3, f"Running {len(specs)} combos x {len(manifest)} pages (isolated subprocesses)")
+        step_header(2, 3, f"Прогон {len(specs)} моделей x {len(manifest)} стр. (изолированные процессы)")
 
     for idx, spec in enumerate(specs, 1):
         if not as_json:
@@ -465,7 +477,7 @@ def eval_run(
         })
         return
 
-    step_header(3, 3, "Scoring, consensus anomalies & HTML A/B Arena ready")
+    step_header(3, 3, "Подсчёт метрик, детектор аномалий и HTML A/B-арена готовы")
     render_leaderboard(rows, out)
     render_arena_footer(html_path)
     if open_report:
@@ -474,12 +486,12 @@ def eval_run(
 
 @eval_app.command("report")
 def eval_report(
-    work_dir: Path = typer.Argument(Path(".parsebench"), help="Run directory with manifest.json and runs/"),
-    out_html: Path | None = typer.Option(None, "--html", help="Target path for standalone HTML report"),
-    open_browser: bool = typer.Option(False, "--open", help="Open report.html in default browser"),
-    as_json: bool = typer.Option(False, "--json", help="Machine-readable JSON output"),
+    work_dir: Path = typer.Argument(Path(".parsebench"), help="Папка прогона с manifest.json и runs/"),
+    out_html: Path | None = typer.Option(None, "--html", help="Путь сохранения HTML-отчёта"),
+    open_browser: bool = typer.Option(False, "--open", help="Открыть report.html в браузере"),
+    as_json: bool = typer.Option(False, "--json", help="Чистый JSON"),
 ) -> None:
-    """Rebuild leaderboard summary and standalone HTML A/B Arena from cached runs."""
+    """Пересобрать таблицу лидерборда и HTML A/B-арену из кэша."""
     rows, _, _, _ = _summarize_runs(work_dir)
     from parsebench.reporter import build_html_report
 
@@ -498,25 +510,25 @@ def eval_report(
 
 @pipeline_app.command("export")
 def pipeline_export(
-    work_dir: Path = typer.Argument(Path(".parsebench"), help="Run directory with evaluation results"),
-    combo_id: str | None = typer.Option(None, "--combo", help="Specific combo ID to export"),
-    winner: bool = typer.Option(True, "--winner/--no-winner", help="Auto-select top ranked combo"),
-    out: Path = typer.Option(Path("./ocr_service"), "--out", "-o", help="Target directory for exported pipeline"),
-    as_json: bool = typer.Option(False, "--json", help="Machine-readable JSON output"),
+    work_dir: Path = typer.Argument(Path(".parsebench"), help="Папка с результатами оценки"),
+    combo_id: str | None = typer.Option(None, "--combo", help="Конкретный ID комбинации для экспорта"),
+    winner: bool = typer.Option(True, "--winner/--no-winner", help="Экспортировать победителя"),
+    out: Path = typer.Option(Path("./ocr_service"), "--out", "-o", help="Целевая папка для кода"),
+    as_json: bool = typer.Option(False, "--json", help="Чистый JSON"),
 ) -> None:
-    """Export the winning combination as clean, git-ready standalone Python code."""
+    """Экспортировать победившую комбинацию в чистый standalone Python-код."""
     rows, combos_map, _, _ = _summarize_runs(work_dir)
     if not rows:
-        raise typer.BadParameter(f"No runs found in {work_dir}")
+        raise typer.BadParameter(f"В папке {work_dir} нет результатов прогонов.")
 
     if combo_id:
         if combo_id not in combos_map:
-            raise typer.BadParameter(f"Combo '{combo_id}' not found. Available: {', '.join(combos_map)}")
+            raise typer.BadParameter(f"Комбинация '{combo_id}' не найдена. Доступны: {', '.join(combos_map)}")
         chosen_row = next(r for r in rows if r["combo_id"] == combo_id)
     elif winner:
         chosen_row = rows[0]
     else:
-        raise typer.BadParameter("Specify --winner or --combo <id>")
+        raise typer.BadParameter("Укажите --winner или --combo <id>")
 
     spec = combos_map[chosen_row["combo_id"]]
     files = export_pipeline(spec, out, metrics_summary=chosen_row)

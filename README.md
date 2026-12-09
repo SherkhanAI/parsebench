@@ -3,13 +3,13 @@
 > Terminal & agent-native CLI optimizer for **Document Parsing** (`DLA × Rectification × OCR/VLM × Vision-Token Knobs`) — built with `<noun> <verb> --json` ergonomics inspired by `higgsfield-ai/cli`.
 
 ```text
-   ____   _    ____  ____  _____  ____  _____ _   _  ____ _   _   v0.2.0
+   ____   _    ____  ____  _____  ____  _____ _   _  ____ _   _   v0.3.0
   |  _ \ / \  |  _ \/ ___|| ____|| __ )| ____| \ | |/ ___| | | |
   | |_) / _ \ | |_) \___ \|  _|  |  _ \|  _| |  \| | |   | |_| |
   |  __/ ___ \|  _ < ___) | |___ | |_) | |___| |\  | |___|  _  |
   |_| /_/   \_\_| \_\____/|_____||____/|_____|_| \_|\____|_| |_|
 
-  Document Parsing Eval & Pipeline Optimizer  |  DLA x Rectify x OCR/VLM
+  Подбор и A/B-тест парсинга документов  |  DLA x Выпрямление x OCR/VLM
 ```
 
 Benchmark combinations on **your own private PDFs or scans** locally (Apple Silicon MLX, PyTorch DLA, OpenCV Quad Homography) or via any OpenAI-compatible Vision API (vLLM, OpenRouter, OpenAI), inspect results in a standalone single-file HTML A/B Arena (with **Blind Human Voting** for scans without Ground Truth), and export the winning production `pipeline.py` in one command.
@@ -44,15 +44,23 @@ pip install "git+https://github.com/SherkhanAI/parsebench"
 
 ## Quickstart
 
-### Zero-Typing Interactive Mode (Recommended for Humans)
+### Zero-Typing Interactive Mode (Russian UI + Hardware Auto-Recommender)
 
-Just run `parsebench` — pick your PDF/image via **macOS Finder**, the built-in **arrow-key file browser**, or auto-discovered nearby files, toggle models with `Space`, view the HTML A/B Arena, and export the winner with one keypress:
+Just run `parsebench`:
+- Automatically profiles your machine (**Chip, CPU cores, RAM, GPU/VRAM, free disk, cached HF weights**);
+- Recommends the optimal OCR/VLM combinations for your hardware & optional natural-language request (or lets you build a custom `parsebench.yaml` with your own HF/API model);
+- Pick PDFs/images via **macOS Finder**, arrow-key folder browser, or nearby auto-discovery — zero path typing!
 
 ```bash
 parsebench
 ```
 
-Or run `parsebench eval run` with no path argument to jump straight into the document picker.
+Or run the hardware-aware recommender directly from the CLI:
+
+```bash
+parsebench recommend "сканы счетов на казахском с телефона, быстрее 10 сек" --save parsebench.yaml
+parsebench recommend "годовые финотчёты с таблицами" --ram 8 --json
+```
 
 ### Command Mode (Scripts & Power Users)
 

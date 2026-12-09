@@ -1,4 +1,4 @@
-"""Higher-level evaluation workflows (Higgsfield-CLI-style `parsebench workflow list/get`)."""
+"""Готовые сценарии оценки (workflows) для parsebench."""
 
 from __future__ import annotations
 
@@ -19,8 +19,8 @@ class WorkflowSpec(BaseModel):
 BUILTIN_WORKFLOWS: dict[str, WorkflowSpec] = {
     "financial-ru-kk": WorkflowSpec(
         id="financial-ru-kk",
-        name="Russian & Kazakh Financial Reports",
-        description="Parallel RU/KK annual reports, dense financial tables, accounting negatives (328 647), and 9 Kazakh diacritics.",
+        name="Финотчёты RU + KK (таблицы и цифры)",
+        description="Годовые отчёты на русском и казахском, плотные таблицы, отрицательные суммы в скобках и 9 казахских букв.",
         languages=["ru", "kk"],
         sample_pages=6,
         dpi=150,
@@ -29,8 +29,8 @@ BUILTIN_WORKFLOWS: dict[str, WorkflowSpec] = {
     ),
     "scanned-mobile": WorkflowSpec(
         id="scanned-mobile",
-        name="Skewed Mobile Photos & Scans (Zero-Label)",
-        description="Compares no-DLA vs BBox vs Quad Homography rectification on skewed scans using zero-label health + blind A/B arena.",
+        name="Кривые сканы и фото с телефона (без эталона)",
+        description="Сравнение без DLA vs BBox vs Quad-выпрямление на сканах через zero-label проверки и слепую A/B-арену.",
         languages=["ru", "kk"],
         sample_pages=6,
         dpi=160,
@@ -38,8 +38,8 @@ BUILTIN_WORKFLOWS: dict[str, WorkflowSpec] = {
     ),
     "fast-edge": WorkflowSpec(
         id="fast-edge",
-        name="Fast Local Edge (<15s/page, <=4GB RAM)",
-        description="Optimized for Apple Silicon laptops & cheap edge servers under strict latency and RAM budgets.",
+        name="Быстрый локальный режим (<15 с/стр, <=4 GB RAM)",
+        description="Оптимизировано для ноутбуков Apple Silicon и лёгких серверов с жёстким лимитом памяти и скорости.",
         languages=["ru", "kk"],
         sample_pages=4,
         dpi=150,
@@ -48,8 +48,8 @@ BUILTIN_WORKFLOWS: dict[str, WorkflowSpec] = {
     ),
     "gemma-tokens-ab": WorkflowSpec(
         id="gemma-tokens-ab",
-        name="Gemma-4 Vision Token Budget A/B (280 vs 1120)",
-        description="Controlled single-knob ablation proving how max_soft_tokens fixes repetition loops on dense tables.",
+        name="A/B-тест токенов Gemma-4 (280 vs 1120)",
+        description="Контролируемый тест одного флага max_soft_tokens, который лечит цикл повторений на плотных таблицах.",
         languages=["ru", "kk"],
         sample_pages=4,
         dpi=150,
@@ -57,8 +57,8 @@ BUILTIN_WORKFLOWS: dict[str, WorkflowSpec] = {
     ),
     "dry-run": WorkflowSpec(
         id="dry-run",
-        name="Zero-GPU Smoke Test (Mock Backends)",
-        description="Instant CI/demo workflow testing loop detection, CJK leakage detection, HTML Arena, and code export without downloading weights.",
+        name="Быстрая проверка без GPU (тестовые заглушки)",
+        description="Мгновенная проверка детектора петель, утечки CJK, HTML-арены и экспорта кода без скачивания весов.",
         languages=["ru", "kk"],
         sample_pages=4,
         dpi=150,
