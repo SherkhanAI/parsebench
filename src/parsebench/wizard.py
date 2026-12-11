@@ -20,7 +20,10 @@ from parsebench.ui import (
     MINT,
     ORANGE,
     STONE,
-    console,
+    command_hint,
+    gap,
+    item,
+    out,
     render_banner,
     render_hardware_line,
     render_models_table,
@@ -41,6 +44,26 @@ WIZARD_STYLE = Style([
     ("separator", f"fg:{STONE}"),
     ("instruction", f"fg:{STONE}"),
 ])
+
+
+class _Prompts:
+    """Обёртка над questionary: перед каждым вопросом ровно одна пустая строка (общее правило отступов)."""
+
+    _ASKING = {"select", "text", "confirm", "checkbox", "path"}
+
+    def __getattr__(self, name: str) -> Any:
+        fn = getattr(questionary, name)
+        if name not in self._ASKING:
+            return fn
+
+        def wrapped(*args: Any, **kwargs: Any) -> Any:
+            gap()
+            return fn(*args, **kwargs)
+
+        return wrapped
+
+
+q = _Prompts()
 
 
 def discover_documents(cwd: Path, max_depth: int = 3, limit: int = 18) -> list[Path]:
@@ -109,7 +132,7 @@ def browse_directory_interactive(start_dir: Path) -> Path | None:
                 choices.append(Choice(title=f"[файл]   {p.name}  ({sz})", value=("FILE", p)))
 
         choices.append(Choice(title="Отмена", value=("CANCEL", None)))
-        picked = questionary.select(
+        picked = q.select(
             f"Обзор ({cur}):",
             choices=choices,
             style=WIZARD_STYLE,
@@ -135,7 +158,7 @@ def pick_document_interactive(cwd: Path | None = None) -> Path | None:
     choices.append(Choice(title="[Папки]   Открыть браузер папок стрелками...", value=("BROWSE", base)))
 
     if nearby:
-        choices.append(questionary.Separator(f"--- Найдено документов рядом: {len(nearby)} ---"))
+        choices.append(q.Separator(f"--- Найдено документов рядом: {len(nearby)} ---"))
         for p in nearby:
             try:
                 rel = p.relative_to(base)
@@ -145,11 +168,11 @@ def pick_document_interactive(cwd: Path | None = None) -> Path | None:
             sz = f"{size_mb:.1f} MB" if size_mb >= 0.1 else f"{p.stat().st_size // 1024} KB"
             choices.append(Choice(title=f"{rel}  ({sz})", value=("PATH", p)))
 
-    choices.append(questionary.Separator("--- Другое ---"))
+    choices.append(q.Separator("--- Другое ---"))
     choices.append(Choice(title="[Ввести]  Вставить путь вручную (с автодополнением)", value=("MANUAL", None)))
     choices.append(Choice(title="Назад", value=("EXIT", None)))
 
-    ans = questionary.select(
+    ans = q.select(
         "Какой PDF, картинку или папку оцениваем?",
         choices=choices,
         style=WIZARD_STYLE,
@@ -163,23 +186,24 @@ def pick_document_interactive(cwd: Path | None = None) -> Path | None:
     if kind == "FINDER":
         picked = pick_via_macos_finder()
         if picked is None:
-            console.print(f"[{STONE}]Выбор в Finder отменён.[/]")
+            gap()
+            out(f"[{STONE}]Выбор в Finder отменён.[/]")
         return picked
     if kind == "BROWSE":
         return browse_directory_interactive(base)
     if kind == "MANUAL":
-        raw = questionary.path("Путь к PDF / картинке / папке:", style=WIZARD_STYLE).ask()
+        raw = q.path("Путь к PDF / картинке / папке:", style=WIZARD_STYLE).ask()
         return Path(raw).expanduser().resolve() if raw else None
     return None
 
 
 def _prompt_custom_combo() -> ComboSpec | None:
     """Конструктор собственной модели (HF MLX или OpenAI-compatible Vision API)."""
-    adapter = questionary.select(
+    adapter = q.select(
         "Какой тип своей модели добавить?",
         choices=[
             Choice("Локальная MLX-модель с Hugging Face (Apple Silicon)", value="mlx_vlm"),
-            Choice("Облачный или локальный OpenAI-compatible Vision API (vLLM / OpenRouter / OpenAI)", value="openai_compat"),
+            Choice("OpenAI-совместимый Vision API (vLLM / OpenRouter / OpenAI)", value="openai_compat"),
             Choice("Отмена", value="cancel"),
         ],
         style=WIZARD_STYLE,
@@ -189,7 +213,7 @@ def _prompt_custom_combo() -> ComboSpec | None:
         return None
 
     default_model = "mlx-community/Qwen3.5-4B-MLX-4bit" if adapter == "mlx_vlm" else "gpt-4o-mini"
-    model_id = questionary.text(
+    model_id = q.text(
         "ID модели (HF repo или имя модели API):",
         default=default_model,
         style=WIZARD_STYLE,
@@ -200,18 +224,18 @@ def _prompt_custom_combo() -> ComboSpec | None:
     base_url: str | None = None
     api_key_env: str | None = None
     if adapter == "openai_compat":
-        base_url = questionary.text(
+        base_url = q.text(
             "Base URL API (например http://localhost:8000/v1 или https://openrouter.ai/api/v1):",
             default="https://openrouter.ai/api/v1",
             style=WIZARD_STYLE,
         ).ask() or None
-        api_key_env = questionary.text(
+        api_key_env = q.text(
             "Имя переменной окружения с API-ключом:",
             default="OPENROUTER_API_KEY" if (base_url and "openrouter" in base_url) else "OPENAI_API_KEY",
             style=WIZARD_STYLE,
         ).ask() or None
 
-    dla = questionary.select(
+    dla = q.select(
         "Использовать разметку страницы (DLA)?",
         choices=[
             Choice("Без DLA (целая страница -> VLM)", value="none"),
@@ -223,7 +247,7 @@ def _prompt_custom_combo() -> ComboSpec | None:
 
     rectify = "none"
     if dla != "none":
-        rectify = questionary.select(
+        rectify = q.select(
             "Способ вырезания блоков:",
             choices=[
                 Choice("Quad Homography (выпрямляет кривые фото и сканы)", value="quad"),
@@ -234,7 +258,7 @@ def _prompt_custom_combo() -> ComboSpec | None:
         ).ask() or "quad"
 
     knobs: dict[str, Any] = {"max_side": 1500, "max_tokens": 2600, "prompt": GENERAL_PROMPT}
-    vis_tok = questionary.text(
+    vis_tok = q.text(
         "Опционально: max_soft_tokens (например 1120 для Gemma 4, или Enter пропустить):",
         default="",
         style=WIZARD_STYLE,
@@ -244,7 +268,7 @@ def _prompt_custom_combo() -> ComboSpec | None:
 
     slug_base = "".join(ch if ch.isalnum() else "_" for ch in model_id.split("/")[-1].lower()).strip("_")[:18] or "custom"
     combo_id = f"custom_{slug_base}"
-    label = questionary.text(
+    label = q.text(
         "Короткое название для таблицы:",
         default=model_id.split("/")[-1][:28],
         style=WIZARD_STYLE,
@@ -279,7 +303,7 @@ def _run_after_document_pick(
     if doc_path is None:
         return
 
-    open_html = questionary.confirm(
+    open_html = q.confirm(
         "Открыть интерактивную HTML A/B-арену в браузере после завершения?",
         default=True,
         style=WIZARD_STYLE,
@@ -304,7 +328,7 @@ def _run_after_document_pick(
         as_json=False,
     )
 
-    if questionary.confirm(
+    if q.confirm(
         "Экспортировать победившую комбинацию в готовый Python-код (./ocr_service)?",
         default=True,
         style=WIZARD_STYLE,
@@ -314,10 +338,11 @@ def _run_after_document_pick(
 
 def _wizard_recommend_flow(hw: HardwareProfile, run_eval_fn: Any, export_fn: Any) -> None:
     """Умный подбор моделей под ПК + текстовое описание задачи + опциональная кастом-модель."""
-    console.print(f"  [{STONE}]Пример запроса: «сканы накладных на казахском с телефона, быстрее 10 сек»[/]")
-    console.print(f"  [{STONE}]Или просто нажмите Enter — подберу оптимальный набор автоматически под ваш {hw.chip}.[/]\n")
+    gap()
+    out(f"[{STONE}]Пример: «сканы накладных на казахском с телефона, быстрее 10 сек»[/]")
+    out(f"[{STONE}]Пустой Enter — подберу набор автоматически под {hw.chip}.[/]")
 
-    user_query = questionary.text(
+    user_query = q.text(
         "Опишите задачу своими словами (опционально):",
         default="",
         style=WIZARD_STYLE,
@@ -327,10 +352,10 @@ def _wizard_recommend_flow(hw: HardwareProfile, run_eval_fn: Any, export_fn: Any
 
     use_llm = False
     if user_query.strip() and (hw.backends.get("mlx_lm") or any(hw.env_keys.values())):
-        engine_pick = questionary.select(
+        engine_pick = q.select(
             "Каким движком разобрать ваш запрос?",
             choices=[
-                Choice("Встроенный быстрый Decision Engine (<5 мс, оффлайн, 0 RAM)", value="rules"),
+                Choice("Встроенные правила (<5 мс, оффлайн)", value="rules"),
                 Choice("Мини-LLM советник + проверка под железо ПК", value="llm"),
             ],
             style=WIZARD_STYLE,
@@ -342,11 +367,11 @@ def _wizard_recommend_flow(hw: HardwareProfile, run_eval_fn: Any, export_fn: Any
 
     while True:
         render_recommendation_panel(hw.model_dump(), plan)
-        next_step = questionary.select(
+        next_step = q.select(
             "Что делаем с этой конфигурацией?",
             choices=[
-                Choice("Запустить этот набор на моих PDF / фото прямо сейчас", value="run"),
-                Choice("Добавить свою кастомную модель (HF или API) в этот набор", value="add_custom"),
+                Choice("Запустить набор на моих PDF / фото", value="run"),
+                Choice("Добавить свою модель (HF или API) в набор", value="add_custom"),
                 Choice("Сохранить конфигурацию в parsebench.yaml", value="save"),
                 Choice("Ввести другой запрос", value="retry"),
                 Choice("Назад в главное меню", value="back"),
@@ -366,11 +391,13 @@ def _wizard_recommend_flow(hw: HardwareProfile, run_eval_fn: Any, export_fn: Any
                 plan.custom_combos.append(custom)
             continue
         if next_step == "save":
-            cfg_name = questionary.text("Куда сохранить YAML?", default="parsebench.yaml", style=WIZARD_STYLE).ask()
+            cfg_name = q.text("Куда сохранить YAML?", default="parsebench.yaml", style=WIZARD_STYLE).ask()
             if cfg_name:
                 saved = save_plan_to_yaml(plan, Path(cfg_name))
-                console.print(f"\n  [{MINT}]+[/] Конфигурация сохранена в [bold {CREAM}]{saved.resolve()}[/]")
-                console.print(f"  [{STONE}]Запуск:[/] [bold {ORANGE}]parsebench eval run --config {saved}[/]\n")
+                gap()
+                item("+", f"Конфигурация сохранена в [bold {CREAM}]{saved}[/]")
+                gap()
+                command_hint("Запуск:", f"parsebench eval run <документ> --config {saved}")
             return
         if next_step == "run":
             cfg_path: Path | None = None
@@ -406,7 +433,7 @@ def _wizard_manual_config_flow(hw: HardwareProfile, run_eval_fn: Any, export_fn:
         for c in BUILTIN_PRESETS.values()
         if not c.id.startswith("mock_") or not has_mlx
     ]
-    picked_ids = questionary.checkbox(
+    picked_ids = q.checkbox(
         "Отметьте встроенные модели (Пробел — выбрать, Enter — дальше):",
         choices=cb_choices,
         style=WIZARD_STYLE,
@@ -415,16 +442,17 @@ def _wizard_manual_config_flow(hw: HardwareProfile, run_eval_fn: Any, export_fn:
         return
 
     custom_list: list[ComboSpec] = []
-    while questionary.confirm("Добавить свою кастомную модель (с Hugging Face или API)?", default=(len(picked_ids) == 0), style=WIZARD_STYLE).ask():
+    while q.confirm("Добавить свою кастомную модель (с Hugging Face или API)?", default=(len(picked_ids) == 0), style=WIZARD_STYLE).ask():
         c = _prompt_custom_combo()
         if c:
             custom_list.append(c)
 
     if not picked_ids and not custom_list:
-        console.print(f"[{STONE}]Не выбрано ни одной модели.[/]")
+        gap()
+        out(f"[{STONE}]Не выбрано ни одной модели.[/]")
         return
 
-    lang_choice = questionary.select(
+    lang_choice = q.select(
         "Языки документов:",
         choices=[
             Choice("Русский + Казахский (ru, kk)", value="ru,kk"),
@@ -437,7 +465,7 @@ def _wizard_manual_config_flow(hw: HardwareProfile, run_eval_fn: Any, export_fn:
         instruction="(стрелки, Enter)",
     ).ask() or "ru,kk"
 
-    sample_choice = questionary.select(
+    sample_choice = q.select(
         "Сколько самых сложных страниц тестировать?",
         choices=[
             Choice("Быстро: 2 страницы (рекомендуется для старта)", value=2),
@@ -474,9 +502,10 @@ def _wizard_manual_config_flow(hw: HardwareProfile, run_eval_fn: Any, export_fn:
     plan.custom_combos = custom_list
 
     cfg_path = save_plan_to_yaml(plan, Path("parsebench.yaml"))
-    console.print(f"\n  [{MINT}]+[/] Ваша конфигурация сохранена в [bold {CREAM}]{cfg_path.resolve()}[/]\n")
+    gap()
+    item("+", f"Конфигурация сохранена в [bold {CREAM}]{cfg_path}[/]")
 
-    if questionary.confirm("Запустить оценку по этой конфигурации прямо сейчас?", default=True, style=WIZARD_STYLE).ask():
+    if q.confirm("Запустить оценку по этой конфигурации прямо сейчас?", default=True, style=WIZARD_STYLE).ask():
         _run_after_document_pick(
             run_eval_fn=run_eval_fn,
             export_fn=export_fn,
@@ -498,43 +527,45 @@ def run_interactive_wizard(
     render_banner(compact=False)
     render_hardware_line(hw.model_dump())
 
-    action = questionary.select(
-        "Что делаем?",
-        choices=[
-            Choice("Подобрать модели под мой ПК и задачу (авто / свой запрос)", value="recommend"),
-            Choice("Запустить оценку OCR/VLM на моих PDF или фото", value="eval"),
-            Choice("Собрать свою конфигурацию вручную (своя модель -> parsebench.yaml)", value="manual"),
-            Choice("Проверить компьютер, RAM, GPU и кэш моделей (doctor)", value="doctor"),
-            Choice("Посмотреть каталог моделей и сценариев", value="catalog"),
-            Choice("Выход", value="exit"),
-        ],
-        style=WIZARD_STYLE,
-        instruction="(стрелки вверх/вниз, Enter)",
-    ).ask()
+    # Главное меню повторяется, пока пользователь не выберет «Выход»
+    while True:
+        action = q.select(
+            "Что делаем?",
+            choices=[
+                Choice("Подобрать модели под мой ПК и задачу", value="recommend"),
+                Choice("Запустить оценку OCR/VLM на моих PDF или фото", value="eval"),
+                Choice("Собрать конфигурацию вручную (своя модель -> YAML)", value="manual"),
+                Choice("Проверить компьютер, RAM, GPU и кэш (doctor)", value="doctor"),
+                Choice("Каталог моделей и сценариев", value="catalog"),
+                Choice("Выход", value="exit"),
+            ],
+            style=WIZARD_STYLE,
+            instruction="(стрелки, Enter)",
+        ).ask()
 
-    if not action or action == "exit":
-        return
-    if action == "recommend":
-        _wizard_recommend_flow(hw, run_eval_fn, export_fn)
-        return
-    if action == "manual":
-        _wizard_manual_config_flow(hw, run_eval_fn, export_fn)
-        return
-    if action == "doctor":
-        doctor_fn(as_json=False)
-        return
-    if action == "catalog":
-        render_workflows_table(list(BUILTIN_WORKFLOWS.values()))
-        render_models_table(list(BUILTIN_PRESETS.values()))
-        return
+        if not action or action == "exit":
+            return
+        if action == "recommend":
+            _wizard_recommend_flow(hw, run_eval_fn, export_fn)
+        elif action == "manual":
+            _wizard_manual_config_flow(hw, run_eval_fn, export_fn)
+        elif action == "doctor":
+            doctor_fn(as_json=False)
+        elif action == "catalog":
+            render_workflows_table(list(BUILTIN_WORKFLOWS.values()))
+            render_models_table(list(BUILTIN_PRESETS.values()))
+        else:
+            _wizard_eval_flow(hw, run_eval_fn, export_fn)
 
-    # Быстрый запуск оценки: выбор сценария или галочек + выбор PDF
+
+def _wizard_eval_flow(hw: HardwareProfile, run_eval_fn: Any, export_fn: Any) -> None:
+    """Быстрый запуск оценки: выбор сценария или галочек + выбор PDF."""
     wf_choices = [
         Choice(title=f"{w.name}  ({', '.join(w.combos)})", value=("WF", w.id))
         for w in BUILTIN_WORKFLOWS.values()
     ]
     wf_choices.append(Choice(title="Выбрать модели вручную галочками [Пробел]...", value=("CUSTOM", None)))
-    wf_pick = questionary.select(
+    wf_pick = q.select(
         "Выберите набор моделей для сравнения:",
         choices=wf_choices,
         style=WIZARD_STYLE,
@@ -557,17 +588,18 @@ def run_interactive_wizard(
             )
             for c in BUILTIN_PRESETS.values()
         ]
-        picked_ids = questionary.checkbox(
+        picked_ids = q.checkbox(
             "Выберите модели (Пробел — отметить, Enter — подтвердить):",
             choices=cb_choices,
             style=WIZARD_STYLE,
         ).ask()
         if not picked_ids:
-            console.print(f"[{STONE}]Модели не выбраны.[/]")
+            gap()
+            out(f"[{STONE}]Модели не выбраны.[/]")
             return
         combo_csv = ",".join(picked_ids)
 
-    lang_choice = questionary.select(
+    lang_choice = q.select(
         "Языки документов:",
         choices=[
             Choice("Русский + Казахский (ru, kk)", value="ru,kk"),
@@ -580,10 +612,10 @@ def run_interactive_wizard(
         instruction="(стрелки, Enter)",
     ).ask() or "ru,kk"
 
-    sample_choice = questionary.select(
+    sample_choice = q.select(
         "Сколько самых сложных страниц оценить?",
         choices=[
-            Choice("Быстро: 2 страницы (рекомендуется для первого запуска)", value=2),
+            Choice("Быстро: 2 страницы (для первого запуска)", value=2),
             Choice("Баланс: 4 страницы", value=4),
             Choice("Подробно: 8 страниц", value=8),
         ],
