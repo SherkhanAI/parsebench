@@ -1,0 +1,97 @@
+# query_lang languages docs priority where group query
+ru ru g b a lease Подскажите, чем открыть пачку договоров найма и получить текст?
+ru ru g b l lease Подскажите, чем открыть пачку договоров найма и получить текст? В сеть им хода нет.
+ru ru g b c lease Подскажите, чем открыть пачку договоров найма и получить текст? Выгрузку в облако разрешили.
+ru kk f b a tender для тендера принесли сметы на казахском, там столбцы цен, какой OCR?
+ru ru+kk s q l stamp Оцифровываем печати на снимках актов (казахский плюс русский). Ошибаться нельзя. Из контура ничего не выходит.
+ru ru s b a glare Блики от лампы на разворотах, снимал на айфон, получится прочесть?
+ru en f f c customs Таможня завалила инвойсами на английском. Надо гнать потоком, внешний API годится.
+ru ru g b a cpu На машинке 16 гб RAM и нет GPU. Хочу извлечь текст из инструкций.
+ru ru f q a sums Сверяем обороты по ведомостям, пускай долго, лишь бы суммы не поплыли
+ru ru f f a sums Сверяем обороты по ведомостям, пускай с ошибками, лишь бы не ждать
+ru kk g b l rights Только казахский текст. Из-за авторских прав загрузка на чужой сервер исключена.
+ru ru g b a cloudq Умеет ли эта штука работать с облаком? Пока выбираю, что взять для книг
+ru ru s f l dispatch наряды сфотканы на складе, связь там не ловит, ответ нужен сразу
+ru en+ru g q a minutes Протоколы на русском с приложениями на английском. Согласен ждать ради точности.
+ru ru f b l api Ключ к API есть, но по новым правилам счета за границу нашей сети слать запрещено
+ru ru f b c api Ключ к API есть, по новым правилам счета можно слать в облако
+ru ru g b l wlan Хотим вынимать текст из заявлений в самолёте без доступа к сети
+ru ru s b a lowres плохое качество сканов, буквы слипаются. что посоветуешь?
+ru kk f b a onlykk Отчёт о движении денег целиком на казахском, перевода нет
+ru ru g f a old Есть древний нетбук. Что потянет для разбора писем?
+ru ru g b a noise распознать пдфки плиз, страниц 250
+ru ru s q c archive Можно через OpenAI. Архив писем снят на камеру. Точность ставлю выше быстродействия.
+ru ru g b l line Правила отдела запрещают интернет.\nРазбираем должностные инструкции.
+ru ru g b a tableword Оглавление в книге уже есть, нужен остальной текст
+kk kk g b a thesis Диплом жұмысымды мәтінге айналдыру үшін қайсысын таңдаймын?
+kk kk g b l thesis Диплом жұмысымды мәтінге айналдырғым келеді. Файл өз құрылғымда қалуы тиіс.
+kk kk g b c thesis Диплом жұмысымды мәтінге айналдырғым келеді. Бұлтқа жүктеуге рұқсатым бар.
+kk ru f q a payment Төлем кестесі орыс тілінде жасалған. Сандардан жаңылмау өте маңызды.
+kk kk+ru s b l staff Қызметкерлердің қазақша және орысша өтініштерін суретке түсірдік. Кеңседен тыс жерге жібермейміз.
+kk kk s b a skew Парақтарды қисайтып түсіріп алыппын, енді қалай оқытамын?
+kk en f f c freight Ағылшынша жүкқұжаттарды тез өңдеу қажет, сыртқы сервисті қолдана аламыз.
+kk kk g b a memory Жады 24 ГБ болатын компьютерім бар, ережелер жинағын оқытсам деймін.
+kk kk f q a audit Аудитке жылдық есепті дайындап жатырмыз, уақыттан гөрі дәлдік қымбат
+kk kk f f a audit Аудитке жылдық есепті дайындап жатырмыз, дәлдіктен гөрі уақыт қымбат
+kk ru g b l russian Мәтін тек орысша. Оны сыртқы жүйеге салуға рұқсат жоқ.
+kk kk g b a question Бұлтта өңдеу мүмкіндігі бар ма? Әзірге нақты шешім қабылдамадым
+kk kk s f l rural Ауылда желі жоқ, телефонға түсірген анықтамаларды шұғыл оқу керек
+kk kk+en g q a dictionary Қазақ және ағылшын тілдеріндегі сөздікті қатесіз теріп беретінін іздеймін
+kk kk f b l bill Бұлтты бұрын пайдаландық, қазір шоттарды тек өзімізде өңдейміз
+kk kk f b c bill Бұлтты бұрын пайдаландық, қазір де шоттарды сонда өңдеуге болады
+kk kk g b l lab Зертхананың компьютері желіге қосылмаған, ғылыми мақалалар бар
+kk kk s b a blurry Сканерден өткен беттердің сапасы нашар, оқуға бола ма?
+kk en f b a sales Сату көрсеткіштері бар кестелер түгел ағылшын тілінде
+kk kk g f a slow Темірім нашар, хаттарды оқуға жеңіл нұсқасын беріңізші
+kk kk g b a plain 40 беттік кітапшаны тану керек еді
+kk kk s q c shots Камераға түсірген жазбаларымды бұлтқа салсам болады. Ең бастысы бір әріп те жоғалмасын.
+kk kk g b l inside Мектептің ішкі серверінен басқа жерде іске қосуға болмайды
+kk kk g b a manual Осы бағдарлама нұсқаулықтарды оқи ала ма?
+en en g b a lease_en I'm digitising tenancy agreements. What would you pick?
+en en g b l lease_en I'm digitising tenancy agreements. They can't leave this workstation.
+en en g b c lease_en I'm digitising tenancy agreements. IT cleared us to upload them to a cloud vendor.
+en kk f q a prices Pricing tables are entirely in Kazakh. I'd wait longer for fewer mistakes.
+en ru+kk s b l identity Got pictures of Russian / Kazakh ID cards. Must stay inside our firewall.
+en en s b a blur Pages came out sideways on my phone. Any hope of reading them?
+en ru f f c shipment Russian invoices keep piling up. Prioritize throughput, hosted OCR is OK.
+en en g b a gpu 32 gigs of memory and no graphics card. Need text from a pile of manuals.
+en en f q a payroll For payroll spreadsheets I'd sacrifice speed for accuracy
+en en f f a payroll For payroll spreadsheets I'd sacrifice accuracy for speed
+en ru g b l terms Only Russian. Our licence rules out third party processing.
+en en g b a options Is cloud support included? Haven't picked a deployment yet
+en en s f l queue Camera shots of queue tickets, instant results needed, no network at the venue.
+en en+kk g q a bilingual Keep every character intact in the English and Kazakh editions of our handbook
+en en f b l vendor We have an API key but compliance vetoed sending the balance sheets out
+en en f b c vendor We have an API key and compliance approved sending the balance sheets out
+en en g b l plant The factory PC is air gapped. Can I convert operating instructions there?
+en en s b a poor Scans are low quality. What are my options?
+en kk f b a ledgers Ledgers in Kazakh with a column for every branch
+en en g f a cheap Need a lean model for letters on an underpowered notebook
+en en g b a plain_en pls extract text from this 90-page pdf
+en en s q c notes Uploads to OpenAI are allowed. Photos of field notes. Precision beats speed.
+en en g b l offline This has to work with the Wi-Fi switched off. Plain correspondence.
+en en g b a stable Looking for a stable way to read novels
+mix kk g b l mix1 қазақша өтініштер, без отправки куда-либо
+mix kk g b c mix1 қазақша өтініштер, в облако отправлять разрешено
+mix ru s q a mix2 сканы на русском, accuracy above all
+mix en f f l mix3 English invoices, тез керек, сыртқа жіберме
+mix kk+ru f b a mix4 Таблица цен kk + ru, какой движок посоветуете?
+mix en s b a mix5 ағылшынша құжаттарды телефонмен түсірдім, any suggestions?
+mix ru g b l mix6 орысша нұсқаулық, on device only
+mix kk s f c mix7 фото на казахском, need low latency, cloud is fine
+mix ru+en g b a mix8 papers in Russian and English, у меня 12 гигов
+mix en f q a mix9 Инвойсы EN, сандарды қате оқымау керек
+mix kk f b l mix10 Bank statements на казахском. Сеть под запретом.
+mix ru g f a mix11 документы на русском, low-end machine, не хочу долго ждать
+mix kk g b a mix12 language kk, ноут нормальный, хочу попробовать
+mix ru s b l mix13 JPEG с телефона на русском, no uploads allowed
+mix en g q c mix14 английские статьи, бұлтқа жіберуге болады, quality first
+mix kk+ru s b a mix15 скан паспорта, қазақша + орысша, 8 GB RAM
+mix en f b a mix16 шот-фактура ағылшынша, где запускать без разницы
+mix kk g f l mix17 Казахские инструкции, offline әрі жылдам
+mix ru g b c mix18 russian legal text, внешний сервис допустим
+mix kk s q a mix19 қазақ тіліндегі суреттер, качество важнее быстроты
+mix en g b l mix20 EN manuals, только внутри отдела
+mix ru+kk f q l mix21 қазақша әрі орысша қаржы есебі, offline, не потерять ни одной цифры
+mix ru s f a mix22 phone shots of Russian labels, надо побыстрее
+mix kk f b c mix23 Таблички на казахском, hosted API approved

@@ -1,0 +1,83 @@
+import pytest
+
+from parsebench.hardware import HardwareProfile, profile_hardware
+from parsebench.recommender import Intents, recommend_configuration
+
+
+@pytest.fixture(scope="module")
+def hw() -> HardwareProfile:
+    return profile_hardware()
+
+
+def _i(hw, q, **kw):
+    return recommend_configuration(hw, q, explicit=Intents(**kw) if kw else None)
+
+
+def test_negation_and_privacy(hw):
+    p = _i(hw, "не облако! только локально, сканы с телефона")
+    assert p.intents["where"] == "local" and p.intents["docs"] == "scanned"
+    assert _i(hw, "договоры, интернет нельзя").intents["where"] == "local"
+
+
+def test_priority_comparison(hw):
+    assert _i(hw, "качество важнее скорости").intents["priority"] == "accuracy"
+    assert _i(hw, "speed matters more than accuracy").intents["priority"] == "fast"
+
+
+def test_language_defaults_to_query_language(hw):
+    assert _i(hw, "просто текст из договоров").intents["languages"] == ["ru"]
+    assert _i(hw, "plain text contracts").intents["languages"] == ["en"]
+    assert _i(hw, "Маған шот-фактураларды тану керек").intents["languages"] == ["kk"]
+
+
+def test_weak_kazakh_laptop(hw):
+    p = _i(hw, "Маған қазақша шот-фактураларды тану керек, ноутбук әлсіз")
+    assert p.intents["ram_gb"] == 8.0 and p.intents["priority"] == "fast"
+    assert p.intent_sources["ram_gb"] == "text"
+
+
+def test_explicit_overrides_text_and_sources(hw):
+    p = _i(hw, "облако можно", where="local", languages=["kk"], ram_gb=8)
+    assert p.intents["where"] == "local" and p.intents["languages"] == ["kk"]
+    assert p.intent_sources["where"] == "flag" and p.intent_sources["ram_gb"] == "flag"
+
+
+def test_clarify_lists_defaulted_fields(hw):
+    p = _i(hw, "что-нибудь посоветуй")
+    assert any("документы" in c for c in p.clarify_ru)
+    assert not _i(hw, "", languages=["ru"], docs="general", where="any").clarify_ru
+
+
+def test_kazakh_docs_exclude_models_without_kk(hw):
+    p = _i(hw, "", languages=["kk"], priority="fast", ram_gb=8)
+    assert "granite_500m" not in [s.combo_id for s in p.selected]
+
+
+def test_invalid_values():
+    assert Intents(docs="scans").validate_values()
+    assert Intents(languages=["de"]).validate_values()
+    assert not Intents(docs="scanned", languages=["ru", "kk"]).validate_values()
+
+
+def test_cloud_from_text_is_never_applied(hw):
+    p = _i(hw, "можно через API, документы не секретные, отчёты с таблицами")
+    assert p.intents["where"] != "cloud"
+    assert any("--where cloud" in c for c in p.clarify_ru)
+    assert "openai_gpt4o_mini" not in [s.combo_id for s in p.selected] or not hw.backends.get("mlx")
+
+
+def test_explicit_cloud_flag_is_applied(hw):
+    p = _i(hw, "отчёты", where="cloud")
+    assert p.intents["where"] == "cloud" and p.intent_sources["where"] == "flag"
+    assert not any("--where cloud" in c for c in p.clarify_ru)
+
+
+def test_model_catches_indirect_local(hw):
+    q = "Только казахский текст. Из-за авторских прав загрузка на чужой сервер исключена."
+    assert recommend_configuration(hw, q, use_model=False).intents["where"] != "local"  # regex не видит
+    assert _i(hw, q).intents["where"] == "local"
+
+
+def test_regex_only_mode(hw):
+    p = recommend_configuration(hw, "сканы на казахском", use_model=False)
+    assert p.engine == "rules" and p.intents["languages"] == ["kk"]

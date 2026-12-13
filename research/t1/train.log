@@ -1,0 +1,14 @@
+trainable 5166544
+encoded 32 / 1917
+encoded 352 / 1917
+encoded 672 / 1917
+encoded 992 / 1917
+encoded 1312 / 1917
+encoded 1632 / 1917
+encoded 32 / 48
+epoch=1 train=2.8005 dev=1.6994 exact=19/48 time=34.1s
+epoch=2 train=1.0931 dev=1.1831 exact=30/48 time=37.6s
+epoch=3 train=0.5308 dev=0.8254 exact=35/48 time=41.1s
+epoch=4 train=0.2648 dev=0.9652 exact=33/48 time=44.5s
+epoch=5 train=0.1804 dev=0.9742 exact=36/48 time=48.0s
+epoch=6 train=0.1246 dev=0.9985 exact=33/48 time=51.5s

@@ -35,6 +35,8 @@ from parsebench.ui import (
     item,
     render_arena_footer,
     render_banner,
+    render_decide_bench,
+    render_decide_labels,
     render_combo_header,
     render_doctor_table,
     render_export_panel,
@@ -85,6 +87,7 @@ model_app = typer.Typer(context_settings=_CTX, help="Каталог встрое
 workflow_app = typer.Typer(context_settings=_CTX, help="Готовые сценарии оценки (workflows).", no_args_is_help=True)
 dataset_app = typer.Typer(context_settings=_CTX, help="Анализ PDF/фото и отбор самых сложных страниц.", no_args_is_help=True)
 eval_app = typer.Typer(context_settings=_CTX, help="Запуск оценки комбинаций и генерация HTML A/B-арены.", no_args_is_help=True)
+decide_app = typer.Typer(context_settings=_CTX, help="Decision-модели: разметка решений и бенч классификаторов (T3: роутинг OCR).", no_args_is_help=True)
 pipeline_app = typer.Typer(context_settings=_CTX, help="Экспорт победителя в готовый Python-код для продакшена.", no_args_is_help=True)
 
 app.add_typer(model_app, name="model")
@@ -92,6 +95,7 @@ app.add_typer(workflow_app, name="workflow")
 app.add_typer(dataset_app, name="dataset")
 app.add_typer(eval_app, name="eval")
 app.add_typer(pipeline_app, name="pipeline")
+app.add_typer(decide_app, name="decide")
 
 
 @app.callback(invoke_without_command=True)
@@ -255,16 +259,47 @@ def doctor(
 
 @app.command()
 def recommend(
-    query: str = typer.Argument("", help="Опционально: опишите задачу своими словами, напр. 'сканы на казахском, до 10 сек'"),
-    ram: float | None = typer.Option(None, "--ram", help="Смоделировать другой лимит RAM в GB (напр. 8 или 16)"),
+    query: str = typer.Argument("", help="Задача своими словами, напр. 'сканы на казахском, до 10 сек'"),
+    lang: str | None = typer.Option(None, "--lang", help="Языки документов через запятую: ru,kk,en,tr,uz"),
+    docs: str | None = typer.Option(None, "--docs", help="financial | scanned | general"),
+    priority: str | None = typer.Option(None, "--priority", help="fast | accuracy | balanced"),
+    where: str | None = typer.Option(None, "--where", help="local (данные не уходят наружу) | cloud | any"),
+    ram: float | None = typer.Option(None, "--ram", help="RAM целевой машины в GB (если не эта)"),
+    max_latency: float | None = typer.Option(None, "--max-latency", help="Допустимо секунд на страницу"),
+    pages: int | None = typer.Option(None, "--pages", help="Сколько страниц брать для оценки (1..16)"),
+    intents_json: str | None = typer.Option(None, "--intents", help="Все параметры одним JSON (схема: parsebench recommend --schema)"),
+    schema: bool = typer.Option(False, "--schema", help="Показать JSON-схему параметров и выйти"),
+    no_model: bool = typer.Option(False, "--no-model", help="Разбирать текст только правилами, без локальной модели T1"),
     use_llm: bool = typer.Option(False, "--llm", help="Подключить мини-LLM советник (mlx_lm / API) поверх правил железа"),
     llm_model: str | None = typer.Option(None, "--llm-model", help="HF-модель для локального Decision LLM"),
     save: Path | None = typer.Option(None, "--save", "-o", help="Сохранить подобранную конфигурацию в YAML (напр. parsebench.yaml)"),
     as_json: bool = typer.Option(False, "--json", help="Чистый JSON для AI-агентов"),
 ) -> None:
-    """Проанализировать ПК и подобрать оптимальную конфигурацию OCR/VLM моделей под задачу."""
+    """Подобрать модели и пайплайн под ПК и задачу: по тексту запроса и/или явным параметрам."""
+    from parsebench.recommender import Intents
+
+    if schema:
+        _emit_json(Intents.model_json_schema())
+        return
+    try:
+        base = json.loads(intents_json) if intents_json else {}
+        if not isinstance(base, dict):
+            raise ValueError("ожидался JSON-объект")
+        explicit = Intents.model_validate(base)
+    except (ValueError, json.JSONDecodeError) as e:
+        fail(f"Некорректный --intents: {e}", "Схема: parsebench recommend --schema", as_json=as_json)
+    flags = {
+        "languages": [x.strip().lower() for x in lang.split(",") if x.strip()] if lang else None,
+        "docs": docs, "priority": priority, "where": where, "ram_gb": ram,
+        "max_latency_s": max_latency, "sample_pages": pages,
+    }
+    explicit = explicit.model_copy(update={k: v for k, v in flags.items() if v is not None})
+    errs = explicit.validate_values()
+    if errs:
+        fail("Некорректные параметры: " + "; ".join(errs), "Схема: parsebench recommend --schema", as_json=as_json)
+
     hw = profile_hardware()
-    plan = recommend_configuration(hw, query=query, ram_override_gb=ram, use_llm=use_llm, llm_model=llm_model)
+    plan = recommend_configuration(hw, query=query, use_llm=use_llm, llm_model=llm_model, explicit=explicit, use_model=not no_model)
     saved_path = save_plan_to_yaml(plan, save) if save else None
 
     if as_json:
@@ -315,7 +350,9 @@ def model_list(
     """Показать встроенные комбинации OCR/VLM."""
     items = [c for c in BUILTIN_PRESETS.values() if not adapter or c.adapter == adapter]
     if as_json:
-        _emit_json([c.model_dump(exclude_none=True) for c in items])
+        from parsebench.recommender import MODEL_META
+
+        _emit_json([{**c.model_dump(exclude_none=True), "passport": MODEL_META.get(c.id)} for c in items])
         return
     render_models_table(items)
 
@@ -578,6 +615,87 @@ def pipeline_export(
         })
         return
     render_export_panel(spec.label, spec.id, files, out)
+
+
+# ── decide ───────────────────────────────────────────────────────────────────
+
+@decide_app.command("label")
+def decide_label(
+    work_dirs: list[Path] = typer.Argument(..., help="Одна или несколько папок прогонов (manifest.json + runs/)"),
+    out: Path = typer.Option(Path("labels_t3.jsonl"), "--out", "-o", help="Куда сохранить labels.jsonl"),
+    max_chars: int = typer.Option(3000, "--max-chars", help="Сколько символов OCR-текста класть в пример"),
+    as_json: bool = typer.Option(False, "--json", help="Чистый JSON"),
+) -> None:
+    """Черновая разметка T3 (accept / retry / raise_tokens / human_review / unsure) по правилам протокола."""
+    from parsebench.decide import build_t3_labels, write_jsonl
+
+    missing = [str(d) for d in work_dirs if not (d / "runs").is_dir()]
+    if missing:
+        fail(f"Нет папки runs/ в: {', '.join(missing)}", "Сначала запустите: parsebench eval run <документ>", as_json=as_json)
+    rows = build_t3_labels(work_dirs, max_text_chars=max_chars)
+    if not rows:
+        fail("Не найдено ни одного RunRecord.", "Проверьте, что eval run завершился.", as_json=as_json)
+    write_jsonl(out, rows)
+    if as_json:
+        from collections import Counter
+        _emit_json({"out": str(out.resolve()), "n": len(rows), "labels": dict(Counter(r["gold"][0] for r in rows)), "langs": dict(Counter(r["lang"] for r in rows))})
+        return
+    render_decide_labels(rows, out)
+
+
+@decide_app.command("bench")
+def decide_bench(
+    labels: Path = typer.Argument(..., help="labels.jsonl (из decide label или своя разметка)"),
+    models: list[str] = typer.Option(["rules"], "--model", "-m", help="rules | mlx:<hf_repo> | decider:<hf_repo> | openai:<model>@<base_url>; можно несколько"),
+    abstain_below: float | None = typer.Option(None, "--abstain-below", help="Если max p ниже порога — ответ unsure"),
+    verified_only: bool = typer.Option(False, "--verified-only", help="Только примеры с verified=true"),
+    limit: int | None = typer.Option(None, "--limit", help="Взять первые N примеров"),
+    api_key_env: str = typer.Option("OPENAI_API_KEY", "--api-key-env", help="Переменная с ключом для openai:"),
+    out: Path | None = typer.Option(None, "--out", "-o", help="Сохранить результаты с предсказаниями в JSON"),
+    as_json: bool = typer.Option(False, "--json", help="Чистый JSON"),
+) -> None:
+    """Сравнить decision-модели: accuracy, macro-F1, ECE, Brier, Decision Score, отказы, латентность, срезы ru/kk/en."""
+    from parsebench.decide import read_jsonl, run_bench
+
+    if not labels.exists():
+        fail(f"Файл {labels} не найден.", "Создайте его: parsebench decide label <папка прогона>", as_json=as_json)
+    examples = read_jsonl(labels)
+    if verified_only:
+        examples = [e for e in examples if e.get("verified")]
+    if limit:
+        examples = examples[:limit]
+    if not examples:
+        fail("Нет примеров для бенча.", "Уберите --verified-only или разметьте примеры.", as_json=as_json)
+    n_verified = sum(1 for e in examples if e.get("verified"))
+    results = []
+    for spec in models:
+        if not as_json:
+            gap()
+            item(">", f"{spec} · примеров: {len(examples)}", AMBER, indent=0)
+        try:
+            if as_json:
+                res = run_bench(examples, spec, abstain_below, os.environ.get(api_key_env))
+            else:
+                with console.status(f"  {spec}", spinner="dots") as st:
+                    res = run_bench(examples, spec, abstain_below, os.environ.get(api_key_env),
+                                    on_progress=lambda i, n: st.update(f"  {spec}  {i}/{n}"))
+        except ValueError as e:
+            fail(str(e), as_json=as_json)
+        except ImportError as e:
+            fail(f"Не хватает зависимости для {spec}: {e.name}", "Установите: uv pip install mlx-lm  (или httpx для openai:)", as_json=as_json)
+        results.append(res)
+    payload = {"labels": str(labels.resolve()), "n": len(examples), "n_verified": n_verified, "results": results}
+    if out:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    if as_json:
+        # предсказания по примерам — только в файле --out, в stdout сводка
+        _emit_json({**payload, "results": [{k: v for k, v in r.items() if k != "predictions"} for r in results]})
+        return
+    render_decide_bench(results, len(examples), n_verified)
+    if out:
+        gap()
+        item("+", f"Предсказания: {short_path(out)}")
 
 
 if __name__ == "__main__":

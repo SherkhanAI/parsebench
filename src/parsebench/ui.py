@@ -315,16 +315,25 @@ def render_doctor_table(hw: dict[str, Any]) -> None:
 
 def render_recommendation_panel(hw: dict[str, Any], plan: Any) -> None:
     """Карточка решения Decision Engine: запрос, ПК, профиль, затем таблица моделей и заметки."""
+    src = getattr(plan, "intent_sources", {}) or {}
+    intents = getattr(plan, "intents", {}) or {}
+
+    def mark(field: str) -> str:
+        label = {"default": "по умолчанию", "model": "догадка модели"}.get(src.get(field, ""))
+        return f"  [{STONE}]{label}[/]" if label else ""
+
+    where_ru = {"local": "только локально", "cloud": "можно облачный API", "any": "не важно"}.get(intents.get("where", "any"), "не важно")
+    ram_note = "  [" + STONE + "]из запроса[/]" if src.get("ram_gb") in ("text", "flag") else ""
     rows: list[tuple[str, str]] = []
     if plan.user_query:
         rows.append(("Запрос", f"[{AMBER}]«{plan.user_query}»[/]"))
     rows += [
-        ("Компьютер", f"{hw['chip']}, [bold {MINT}]{plan.effective_ram_gb:.0f} GB[/] RAM"),
-        ("Профиль", plan.doc_profile_ru),
-        ("Приоритет", f"[{AMBER}]{plan.priority_ru}[/]"),
-        ("Языки", f"[bold {MINT}]{', '.join(plan.languages)}[/]"),
+        ("Компьютер", f"{hw['chip']}, [bold {MINT}]{plan.effective_ram_gb:.0f} GB[/] RAM{ram_note}"),
+        ("Документы", plan.doc_profile_ru + mark("docs")),
+        ("Языки", f"[bold {MINT}]{', '.join(plan.languages)}[/]" + mark("languages")),
+        ("Приоритет", f"[{AMBER}]{plan.priority_ru}[/]" + mark("priority")),
+        ("Где запускать", where_ru + mark("where")),
         ("Выборка", f"{plan.sample_pages} стр., DPI {plan.dpi}"),
-        ("Движок", f"[{STONE}]{plan.engine}[/]"),
     ]
     print_panel(kv_grid(rows), title="Подбор конфигурации под ваш ПК")
 
@@ -352,6 +361,11 @@ def render_recommendation_panel(hw: dict[str, Any], plan: Any) -> None:
         heading("Заметки")
         for note in plan.notes_ru:
             item("!", f"[{CREAM}]{note}[/]", AMBER)
+    clarify = getattr(plan, "clarify_ru", []) or []
+    if clarify and plan.user_query:
+        heading("Стоит уточнить", "спросите человека")
+        for qtext in clarify:
+            item("?", f"[{CREAM}]{qtext}[/]", AMBER)
 
 
 def render_models_table(items: list[Any]) -> None:
@@ -425,17 +439,18 @@ def _flags_short(flags: list[str]) -> str:
 
 
 def render_leaderboard(rows: list[dict[str, Any]], work_dir: Path) -> None:
-    wide = console.width >= 108
+    # «Широкий» режим добавляет колонки Пайп, RAM и полосу балла: ему нужно ~130 колонок
+    wide = console.width >= 130
     n_pages = rows[0]["total_pages"] if rows else 0
-    heading("Лидерборд", f"{len(rows)} моделей · {n_pages} стр.")
+    heading("Лидерборд", f"моделей: {len(rows)} · страниц: {n_pages}")
     tbl = make_table()
-    tbl.add_column("#", justify="right", style=STONE, no_wrap=True)
-    tbl.add_column("Комбинация", style=f"bold {CREAM}", no_wrap=True, overflow="ellipsis", min_width=14, max_width=32 if wide else 24)
+    tbl.add_column("#", justify="right", style=STONE, no_wrap=True, min_width=1)
+    tbl.add_column("Комбинация", style=f"bold {CREAM}", no_wrap=True, overflow="ellipsis", min_width=14, max_width=32 if console.width >= 100 else 24)
     if wide:
         tbl.add_column("Пайп", style=STONE, no_wrap=True)
     tbl.add_column("Балл", justify="right", no_wrap=True, min_width=4 if not wide else 14)
-    tbl.add_column("Цифры", justify="right", no_wrap=True, min_width=5)
-    tbl.add_column("Буквы", justify="right", no_wrap=True, min_width=5)
+    tbl.add_column("Цифры", justify="right", no_wrap=True, min_width=6)
+    tbl.add_column("Буквы", justify="right", no_wrap=True, min_width=6)
     tbl.add_column("H", justify="right", no_wrap=True, min_width=3)
     tbl.add_column("Время", justify="right", no_wrap=True, min_width=5)
     if wide:
@@ -512,3 +527,66 @@ def render_init_done(out_path: Path, langs: list[str], pids: list[str]) -> None:
     print_panel(body, title="Создан конфиг", border=MINT)
     gap()
     command_hint("Дальше:", f"parsebench eval run --config {short_path(out_path)}")
+
+
+# ── decide ──────────────────────────────────────────────────────────────────
+
+def render_decide_labels(rows: list[dict[str, Any]], out_path: Path) -> None:
+    from collections import Counter
+
+    by_label = Counter(r["gold"][0] for r in rows)
+    by_lang = Counter(r["lang"] for r in rows)
+    heading("Черновая разметка T3", f"примеров: {len(rows)} · не проверено человеком")
+    tbl = make_table()
+    tbl.add_column("Метка", style=f"bold {CREAM}", no_wrap=True)
+    tbl.add_column("Примеров", justify="right", no_wrap=True)
+    for label, n in by_label.most_common():
+        tbl.add_row(label, str(n))
+    print_table(tbl)
+    gap()
+    out(kv_grid([
+        ("Языки", f"[{CREAM}]{', '.join(f'{k} {v}' for k, v in by_lang.most_common())}[/]"),
+        ("Файл", f"[{AMBER}]{short_path(out_path)}[/]"),
+    ]))
+    gap()
+    item("!", "Метки поставлены правилами (с учётом эталонного текста, если он есть). Проверьте их вручную и отметьте \"verified\": true.", AMBER)
+    gap()
+    command_hint("Бенч:", f"parsebench decide bench {short_path(out_path)} -m rules -m mlx:mlx-community/Qwen3.5-4B-MLX-4bit")
+
+
+def _pct(v: float | None) -> str:
+    return f"{v:.1f}" if v is not None else f"[{STONE}]-[/]"
+
+
+def render_decide_bench(results: list[dict[str, Any]], n_examples: int, n_verified: int) -> None:
+    heading("Decision-бенч T3", f"примеров: {n_examples} · проверено: {n_verified}")
+    tbl = make_table()
+    tbl.add_column("Модель", style=f"bold {CREAM}", no_wrap=True, overflow="ellipsis", min_width=12, max_width=44)
+    for col in ("Acc", "F1", "ECE", "Brier", "DScore", "Отказ%", "SelAcc", "p50 с"):
+        tbl.add_column(col, justify="right", no_wrap=True)
+    for r in results:
+        o = r["overall"]
+        tbl.add_row(
+            r["model"], _pct(o["accuracy"]), _pct(o["macro_f1"]), f"{o['ece']:.3f}", f"{o['brier']:.3f}",
+            f"[bold {AMBER}]{o['decision_score']:.1f}[/]", _pct(o["abstention_rate"]), _pct(o["selective_accuracy"]),
+            f"{o['latency_p50_s']:.2f}" if o["latency_p50_s"] is not None else "-",
+        )
+    print_table(tbl)
+
+    langs = sorted({lang for r in results for lang in r["by_lang"]})
+    if len(langs) > 1:
+        heading("По языкам", "macro-F1 / ECE")
+        lt = make_table()
+        lt.add_column("Модель", style=f"bold {CREAM}", no_wrap=True, overflow="ellipsis", max_width=44)
+        for lang in langs:
+            lt.add_column(lang, justify="right", no_wrap=True)
+        for r in results:
+            cells = []
+            for lang in langs:
+                m = r["by_lang"].get(lang)
+                cells.append(f"{_pct(m['macro_f1'])} / {m['ece']:.2f} [{STONE}]n={m['n']}[/]" if m else "-")
+            lt.add_row(r["model"], *cells)
+        print_table(lt)
+    if n_verified < n_examples:
+        gap()
+        item("!", f"{n_examples - n_verified} из {n_examples} меток черновые: цифры предварительные, пока разметку не проверил человек.", AMBER)

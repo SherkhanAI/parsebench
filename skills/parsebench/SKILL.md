@@ -7,6 +7,29 @@ description: Terminal & agent-native CLI for evaluating Document Parsing combina
 
 Always pass `--json` when invoking `parsebench` from an AI coding agent (Claude Code, Antigravity, Cursor, Codex) so stdout is clean, deterministic JSON without ANSI formatting.
 
+## Recommending a model or pipeline from a person's description
+
+When the person describes their computer and task in words ("16 GB MacBook, Kazakh invoices, data must stay on-premise"), **you** turn the words into parameters; parsebench then picks models from its catalog deterministically, against the real hardware.
+
+1. Read the catalog once: `parsebench model list --json`. Each model has a `passport`: `min_ram_gb`, `est_sec_page`, `supports_ru`, `supports_kk`, `supports_skew`, `supports_tables`, `requires_local_mlx`, `role_ru`.
+2. Map the description to parameters (schema: `parsebench recommend --schema`):
+
+   | Parameter | Values | Typical phrases |
+   |---|---|---|
+   | `--lang` | `ru,kk,en,tr,uz` | language of the **documents**, not of the chat |
+   | `--docs` | `financial` · `scanned` · `general` | reports, invoices, tables · scans, phone photos, skewed pages · plain text |
+   | `--priority` | `fast` · `accuracy` · `balanced` | "quality matters more than speed" → `accuracy`; weak/old/office PC → `fast` |
+   | `--where` | `local` · `cloud` · `any` | bank, NDA, "no internet", "not cloud" → `local` |
+   | `--ram` | GB | RAM of the machine that will run OCR, if it is not this one |
+   | `--max-latency` | seconds/page | "under 5 s per page" |
+
+3. Run: `parsebench recommend --lang kk,ru --docs financial --where local --ram 16 --json`
+   (or everything at once: `--intents '{"languages":["kk","ru"],"docs":"financial","where":"local","ram_gb":16}'`).
+4. Read `recommendation.intent_sources` (`flag` · `text` · `model` · `default` · `hardware`). Without flags, a local model (0.37 MB, pure Python) reads the text; `model` and `default` values are guesses.
+   **Cloud is never enabled from text.** If the person seems to allow an external API, `clarify_ru` asks to confirm it; pass `--where cloud` only after the person explicitly agrees. Use `--no-model` for rules only.
+   Any field marked `default` was guessed. If `recommendation.clarify_ru` is not empty and the answer could change the choice, **ask the person** those questions before running a long eval.
+5. Explain `selected` (with `reason_ru`) and `excluded` (why a model does not fit this PC), then offer `parsebench eval run <documents> --combos <ids> --lang <langs> --json`.
+
 ## Command Grammar (`parsebench <noun> <verb> --json`)
 
 1. **Check hardware & installed backends first:**

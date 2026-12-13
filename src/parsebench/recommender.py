@@ -163,6 +163,61 @@ class RecommendationPlan(BaseModel):
     excluded: list[ExcludedCombo] = Field(default_factory=list)
     notes_ru: list[str] = Field(default_factory=list)
     custom_combos: list[ComboSpec] = Field(default_factory=list)
+    intents: dict[str, Any] = Field(default_factory=dict, description="Итоговые параметры, по которым подобраны модели")
+    intent_sources: dict[str, str] = Field(default_factory=dict, description="Откуда каждое поле: flag | text | default | hardware")
+    clarify_ru: list[str] = Field(default_factory=list, description="Что стоит уточнить у человека (поле взято по умолчанию)")
+
+
+LANGS = ("ru", "kk", "en", "tr", "uz")
+DOCS = ("financial", "scanned", "general")
+PRIORITIES = ("fast", "accuracy", "balanced")
+WHERE = ("local", "cloud", "any")
+
+
+class Intents(BaseModel):
+    """Структурные параметры запроса. Агент (Claude Code и др.) заполняет их из текста человека;
+    незаполненные поля parsebench берёт из текста запроса или из значений по умолчанию."""
+
+    languages: list[str] | None = Field(default=None, description=f"Языки документов: подмножество {list(LANGS)}")
+    docs: str | None = Field(default=None, description="financial — отчёты, счета, таблицы; scanned — сканы и фото с телефона; general — обычный текст")
+    priority: str | None = Field(default=None, description="fast | accuracy | balanced")
+    where: str | None = Field(default=None, description="local — данные нельзя отправлять наружу; cloud — можно API; any — не важно")
+    ram_gb: float | None = Field(default=None, description="RAM машины, на которой будет работать OCR (если не эта)")
+    max_latency_s: float | None = Field(default=None, description="Допустимые секунды на страницу")
+    sample_pages: int | None = Field(default=None, description="Сколько страниц брать для оценки (1..16)")
+
+    def validate_values(self) -> list[str]:
+        errs = []
+        if self.languages is not None and (not self.languages or any(x not in LANGS for x in self.languages)):
+            errs.append(f"languages: допустимо {', '.join(LANGS)}")
+        for name, allowed in (("docs", DOCS), ("priority", PRIORITIES), ("where", WHERE)):
+            v = getattr(self, name)
+            if v is not None and v not in allowed:
+                errs.append(f"{name}: допустимо {', '.join(allowed)}")
+        if self.ram_gb is not None and not 1 <= self.ram_gb <= 1024:
+            errs.append("ram_gb: от 1 до 1024")
+        if self.sample_pages is not None and not 1 <= self.sample_pages <= 16:
+            errs.append("sample_pages: от 1 до 16")
+        return errs
+
+
+# Поля, без которых совет может промахнуться: агенту стоит уточнить их у человека
+CLOUD_CONFIRM_RU = ("Похоже, облачный API разрешён. Подтвердите явно (--where cloud): из текста запроса "
+                    "облако автоматически не включается.")
+
+CLARIFY_RU = {
+    "languages": "На каком языке документы: русский, казахский, английский?",
+    "docs": "Какие документы: финансовые отчёты и таблицы, сканы и фото с телефона или обычный текст?",
+    "where": "Можно ли отправлять документы во внешний API или только локально?",
+}
+
+
+def _has(q: str, words: tuple[str, ...]) -> bool:
+    return any(w in q for w in words)
+
+
+_NEG_CLOUD = re.compile(r"(не|без|нельзя|no|not|without)\s+(в\s+)?(облак|api|cloud|интернет|internet)|интернет\w*\s+нельзя|нельзя\s+(отправ|выгруж|в\s+интернет)")
+_PRIORITY_CMP = re.compile(r"(\w+)\s+(важнее|приоритетнее|главнее|more important than)\s+(\w+)")
 
 
 def _extract_intents(query: str, hw: HardwareProfile, ram_override_gb: float | None = None) -> dict[str, Any]:
@@ -170,12 +225,14 @@ def _extract_intents(query: str, hw: HardwareProfile, ram_override_gb: float | N
 
     # 1. Переопределение RAM, если человек явно написал "на 8 гб", "16 gb", "для 32гб"
     eff_ram = ram_override_gb if ram_override_gb is not None else hw.ram_gb
+    found_ram: set[str] = set()
     if ram_override_gb is None:
-        m_ram = re.search(r"(\d{1,3})\s*(?:гб|gb|гиг)", q)
+        m_ram = re.search(r"(\d{1,3})\s*(?:гб|gb|гиг|гигабайт)", q)
         if m_ram:
             val = float(m_ram.group(1))
             if 2.0 <= val <= 512.0:
                 eff_ram = val
+                found_ram.add("ram_gb")
 
     # 2. Бюджет времени (сек/стр)
     max_latency: float | None = None
@@ -183,40 +240,80 @@ def _extract_intents(query: str, hw: HardwareProfile, ram_override_gb: float | N
     if m_lat:
         max_latency = float(m_lat.group(1))
 
-    # 3. Языки
+    # 3. Языки (латинские коды — только целым словом: "en" не должен ловиться внутри "parse english")
     langs: list[str] = []
-    if any(w in q for w in ("казах", "қаз", "kaz", "kk", "қазақ", "теңге", "тенге", "кз")):
+    if _has(q, ("казах", "қазақ", "қаз", "теңге", "тенге", "кз", "шот-фактур")) or re.search(r"\b(kk|kaz|kazakh)\b", q) or re.search(r"[әғқңөұүһі]", q):
         langs.append("kk")
-    if any(w in q for w in ("рус", "ru", "кирил", "финотч", "накладн", "счет", "счёт", "договор")):
+    if _has(q, ("рус", "кирил", "орыс")) or re.search(r"\b(ru|russian)\b", q):
         langs.append("ru")
-    if any(w in q for w in ("англ", "eng", "en", "english")):
+    if _has(q, ("англ", "ағылшын")) or re.search(r"\b(en|eng|english)\b", q):
         langs.append("en")
-    if any(w in q for w in ("турец", "turk", "tr")):
+    if _has(q, ("турец", "түрік")) or re.search(r"\b(tr|turkish)\b", q):
         langs.append("tr")
-    if any(w in q for w in ("узбек", "uzbek", "uz")):
+    if _has(q, ("узбек", "өзбек")) or re.search(r"\b(uz|uzbek)\b", q):
         langs.append("uz")
-    if not langs:
-        langs = ["ru", "kk"]
-    # гарантируем порядок ru, kk если оба
+    found: set[str] = set()
+    if langs:
+        found.add("languages")
+    else:
+        # Язык документов не назван: берём язык самого запроса, без запроса — ru+kk
+        letters = re.findall(r"[a-zа-яёәғқңөұүһі]", q)
+        if not letters:
+            langs = ["ru", "kk"]
+        elif re.search(r"[әғқңөұүһі]", q):
+            langs = ["kk"]
+        elif sum(1 for c in letters if "a" <= c <= "z") > len(letters) / 2:
+            langs = ["en"]
+        else:
+            langs = ["ru"]
     if "kk" in langs and "ru" not in langs and any(w in q for w in ("отчет", "отчёт", "рф", "двуязыч")):
         langs.insert(0, "ru")
 
     # 4. Тип документов
-    is_scan_photo = any(w in q for w in ("скан", "фото", "телефон", "крив", "угл", "поверн", "блик", "scan", "photo", "skew", "mobile"))
-    is_financial = any(w in q for w in ("фин", "таблиц", "отчет", "отчёт", "счет", "счёт", "накладн", "акт", "бух", "цифр", "баланс", "invoice", "table", "financial", "ebitda"))
+    is_scan_photo = _has(q, ("скан", "фото", "телефон", "крив", "угл", "поверн", "блик", "scan", "photo", "skew", "mobile", "сурет", "суретк"))
+    is_financial = _has(q, ("фин", "таблиц", "отчет", "отчёт", "счет", "счёт", "накладн", "бух", "цифр", "баланс", "invoice",
+                            "table", "financial", "ebitda", "шот-фактур", "есеп", "кесте", "қаржы")) or bool(re.search(r"\bакт", q))
     is_gemma_ab = "gemma" in q and any(w in q for w in ("280", "1120", "токен", "token", "ab", "аб"))
+    if is_scan_photo or is_financial:
+        found.add("docs")
 
-    # 5. Приоритет и приватность
-    want_fast = max_latency is not None or any(w in q for w in ("быстр", "скорост", "рилтайм", "realtime", "fast", "edge", "легк", "лёгк", "слаб"))
-    want_max_acc = any(w in q for w in ("максим", "точн", "качеств", "лучш", "сложн", "accuracy", "best", "thorough"))
-    want_local_only = any(w in q for w in ("локальн", "приват", "без интерн", "оффлайн", "offline", "private", "local", "закрыт", "банк", "ндa", "nda"))
-    want_cloud = any(w in q for w in ("api", "облак", "openrouter", "openai", "gpt", "vllm", "сервер без gpu", "без gpu"))
+    # 5. Приоритет: "качество важнее скорости" → accuracy, а не оба сразу
+    fast_words = ("быстр", "скорост", "рилтайм", "realtime", "fast", "speed", "жылдам")
+    acc_words = ("максим", "точн", "качеств", "лучш", "сложн", "accuracy", "quality", "best", "thorough", "сапа", "дәл")
+    weak_hw = _has(q, ("слаб", "әлсіз", "старый", "старом", "старого", "офисн", "рабочий комп", "рабочем комп", "рабочий ноут",
+                        "weak", "old laptop", "low-end", "без видеокарт"))
+    cmp = _PRIORITY_CMP.search(q)
+    if cmp and (_has(cmp.group(1), acc_words) or _has(cmp.group(1), fast_words)):
+        want_max_acc = _has(cmp.group(1), acc_words)
+        want_fast = not want_max_acc
+    else:
+        want_fast = max_latency is not None or weak_hw or _has(q, fast_words + ("edge", "легк", "лёгк"))
+        want_max_acc = _has(q, acc_words) and not want_fast
+    if want_fast or want_max_acc or cmp:
+        found.add("priority")
+    if weak_hw and ram_override_gb is None and "ram_gb" not in found_ram:
+        eff_ram = min(eff_ram, 8.0)  # "слабый ноутбук" без цифры: считаем как 8 GB
+        found_ram.add("ram_gb")
+
+    # Приватность: сначала отрицания ("не облако", "интернет нельзя"), потом позитивные слова
+    neg_cloud = bool(_NEG_CLOUD.search(q))
+    want_local_only = neg_cloud or _has(q, ("локальн", "приват", "без интерн", "оффлайн", "офлайн", "offline", "private", "local",
+                                            "закрыт", "банк", "nda", "ндa", "конфиденц", "жергілікті"))
+    want_cloud = not neg_cloud and (_has(q, ("облак", "openrouter", "openai", "gpt", "vllm", "сервер без gpu", "без gpu", "without gpu", "no gpu"))
+                                    or bool(re.search(r"\bapi\b", q)))
+    if want_local_only and want_cloud:
+        want_cloud = False
+    if want_local_only or want_cloud:
+        found.add("where")
+    if max_latency is not None:
+        found.add("max_latency_s")
 
     # 6. Страницы / DPI
     sample_pages = 4
     m_pages = re.search(r"(\d{1,2})\s*(?:стр|page|pages)", q)
     if m_pages:
         sample_pages = max(1, min(16, int(m_pages.group(1))))
+        found.add("sample_pages")
     elif want_fast:
         sample_pages = 2
     elif want_max_acc:
@@ -239,6 +336,8 @@ def _extract_intents(query: str, hw: HardwareProfile, ram_override_gb: float | N
         "sample_pages": sample_pages,
         "dpi": dpi,
         "min_num_f1": min_num_f1,
+        "_found": found | found_ram,
+        "_priority_cmp": bool(cmp) and "priority" in found,
     }
 
 
@@ -335,18 +434,139 @@ def _merge_llm_json(raw_text: str, base: dict[str, Any]) -> dict[str, Any]:
     return merged
 
 
+def _apply_explicit(intents: dict[str, Any], ex: Intents) -> set[str]:
+    """Явные параметры (флаги CLI / JSON от агента) перекрывают разбор текста."""
+    given: set[str] = set()
+    if ex.languages:
+        intents["languages"] = list(dict.fromkeys(ex.languages))
+        given.add("languages")
+    if ex.docs:
+        intents["is_scan_photo"] = ex.docs == "scanned"
+        intents["is_financial"] = ex.docs == "financial"
+        given.add("docs")
+    if ex.priority:
+        intents["want_fast"] = ex.priority == "fast"
+        intents["want_max_acc"] = ex.priority == "accuracy"
+        intents["sample_pages"] = {"fast": 2, "accuracy": 6}.get(ex.priority, 4)
+        given.add("priority")
+    if ex.where:
+        intents["want_local_only"] = ex.where == "local"
+        intents["want_cloud"] = ex.where == "cloud"
+        given.add("where")
+    if ex.ram_gb is not None:
+        intents["effective_ram_gb"] = float(ex.ram_gb)
+        given.add("ram_gb")
+    if ex.max_latency_s is not None:
+        intents["max_latency_s"] = float(ex.max_latency_s)
+        intents["want_fast"] = True
+        given.add("max_latency_s")
+    if ex.sample_pages is not None:
+        intents["sample_pages"] = int(ex.sample_pages)
+        given.add("sample_pages")
+    if intents["is_scan_photo"] or intents["is_financial"]:
+        intents["dpi"] = 160
+    intents["min_num_f1"] = 90.0 if intents["is_financial"] else None
+    return given
+
+
+def _apply_model(intents: dict[str, Any], from_text: set[str], query: str, keep_priority: bool = False) -> tuple[set[str], bool]:
+    """Локальная модель T1 поверх regex. Возвращает поля, взятые из модели, и флаг «нужно подтвердить облако».
+
+    Правила (research/t1/VERIFY.md):
+    - языки берём у модели: на всех трёх наборах она точнее regex по этому полю;
+    - тип и приоритет берём у модели, но если модель ответила нейтрально, а regex нашёл слово — у regex;
+    - явное сравнение «X важнее Y» разбирает regex: модель не видит порядок слов;
+    - «локально» принимаем, если так сказал хоть кто-то (безопасное направление);
+    - «облако» из текста не применяем никогда: только вопрос на подтверждение.
+    """
+    from parsebench.intent_model import load
+
+    pred = load().predict(query)
+    used: set[str] = set()
+    intents["languages"] = pred["languages"]
+    used.add("languages")
+    if pred["docs"] != "general" or "docs" not in from_text:
+        intents["is_scan_photo"] = pred["docs"] == "scanned"
+        intents["is_financial"] = pred["docs"] == "financial"
+        used.add("docs")
+    if not keep_priority and (pred["priority"] != "balanced" or "priority" not in from_text):
+        if intents["max_latency_s"] is None:  # явный бюджет секунд — всегда «быстро»
+            intents["want_fast"] = pred["priority"] == "fast"
+            intents["want_max_acc"] = pred["priority"] == "accuracy"
+            used.add("priority")
+    cloud_hint = intents["want_cloud"] or pred["where"] == "cloud"
+    local = intents["want_local_only"] or pred["where"] == "local"
+    intents["want_local_only"] = local
+    intents["want_cloud"] = False
+    if pred["where"] == "local" and "where" not in from_text:
+        used.add("where")
+    if intents["is_scan_photo"] or intents["is_financial"]:
+        intents["dpi"] = 160
+    intents["min_num_f1"] = 90.0 if intents["is_financial"] else None
+    return used, (cloud_hint and not local)
+
+
+def _intent_summary(intents: dict[str, Any]) -> dict[str, Any]:
+    docs = "scanned" if intents["is_scan_photo"] else ("financial" if intents["is_financial"] else "general")
+    priority = "fast" if intents["want_fast"] else ("accuracy" if intents["want_max_acc"] else "balanced")
+    where = "local" if intents["want_local_only"] else ("cloud" if intents["want_cloud"] else "any")
+    return {
+        "languages": intents["languages"], "docs": docs, "priority": priority, "where": where,
+        "ram_gb": intents["effective_ram_gb"], "max_latency_s": intents["max_latency_s"], "sample_pages": intents["sample_pages"],
+    }
+
+
 def recommend_configuration(
     hw: HardwareProfile,
     query: str = "",
     ram_override_gb: float | None = None,
     use_llm: bool = False,
     llm_model: str | None = None,
+    explicit: Intents | None = None,
+    use_model: bool = True,
 ) -> RecommendationPlan:
-    """Подобрать оптимальную матрицу моделей и настроек под ПК и текстовый запрос."""
+    """Подобрать оптимальную матрицу моделей и настроек под ПК и запрос (текст и/или явные параметры)."""
     intents = _extract_intents(query, hw, ram_override_gb=ram_override_gb)
-    engine = "hybrid-decision-engine"
+    from_text: set[str] = set(intents.pop("_found"))
+    priority_cmp = intents.pop("_priority_cmp")
+    if ram_override_gb is not None:
+        from_text.discard("ram_gb")
+    engine = "rules"
+    from_model: set[str] = set()
+    cloud_to_confirm = False
     if use_llm and query.strip():
         intents, engine = _try_tiny_llm_override(query, hw, intents, llm_model=llm_model)
+        intents.pop("_found", None)
+    elif use_model and query.strip():
+        from_model, cloud_to_confirm = _apply_model(intents, from_text, query, keep_priority=priority_cmp)
+        engine = "t1-local-model + rules"
+    given = _apply_explicit(intents, explicit) if explicit else set()
+    if ram_override_gb is not None:
+        given.add("ram_gb")
+    if given:
+        engine = f"{engine} + explicit-intents"
+
+    sources: dict[str, str] = {}
+    for f in ("languages", "docs", "priority", "where", "ram_gb", "max_latency_s", "sample_pages"):
+        if f in given:
+            sources[f] = "flag"
+        elif f in from_model:
+            sources[f] = "model"
+        elif f in from_text:
+            sources[f] = "text"
+        elif f == "ram_gb":
+            sources[f] = "hardware"
+        else:
+            sources[f] = "default"
+    # Уточнять поля, которые никто не назвал: нет ни флага, ни слова в тексте, а модель ответила нейтрально
+    neutral = {"docs": "general", "priority": "balanced", "where": "any"}
+    summary = _intent_summary(intents)
+    clarify = []
+    for f, question in CLARIFY_RU.items():
+        if sources[f] == "default" or (sources[f] == "model" and f != "languages" and summary[f] == neutral[f]):
+            clarify.append(question)
+    if cloud_to_confirm and "where" not in given:
+        clarify.insert(0, CLOUD_CONFIRM_RU)
 
     eff_ram = intents["effective_ram_gb"]
     langs: list[str] = intents["languages"]
@@ -417,9 +637,9 @@ def recommend_configuration(
                 if not ok:
                     excluded.append(ExcludedCombo(combo_id=pid, reason_ru=reason or "не подходит под железо"))
                     continue
-                # Для казахского языка понижаем приоритет granite_500m, если уже набрали 2 сильных модели
-                if pid == "granite_500m" and needs_kk and len(selected_ids) >= 2 and not intents["want_fast"]:
-                    excluded.append(ExcludedCombo(combo_id=pid, reason_ru="слабее на казахских буквах (ә, ғ, қ, ң, ө, ұ, ү, һ, і)"))
+                # Казахские документы: модели без поддержки kk не предлагаем
+                if needs_kk and not MODEL_META[pid].get("supports_kk", True):
+                    excluded.append(ExcludedCombo(combo_id=pid, reason_ru="не поддерживает казахские буквы (ә, ғ, қ, ң, ө, ұ, ү, һ, і)"))
                     continue
                 selected_ids.append(pid)
 
@@ -484,6 +704,9 @@ def recommend_configuration(
         selected=selected,
         excluded=excluded,
         notes_ru=notes,
+        intents=_intent_summary(intents),
+        intent_sources=sources,
+        clarify_ru=clarify,
     )
 
 

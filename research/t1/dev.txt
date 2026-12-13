@@ -1,0 +1,48 @@
+ru ru g b a d01 В какой формат лучше перегнать сборник рассказов для OCR?
+ru ru f f a d02 С утра надо успеть обработать тысячу счетов за коммуналку, чем быстрее тем лучше
+ru kk s q l d03 казахские бланки сняты на смартфон. Нужна максимальная точность в изолированной сети
+ru kk+ru f b c d04 разбираем русские и казахские накладные, сторонний API подойдёт
+ru ru s b a d05 на фото разворот журнала с плохим освещением
+ru en g b l d06 английские субтитры в PDF, не хочу сливать в сеть
+ru ru f q l d07 Для карточек счетов нельзя использовать облако, проверяем каждую цифру
+ru ru g f c d08 На слабом ноуте надо обработать рекомендации, онлайн можно
+ru ru s b l d09 запретили отправку сканов наружу
+ru kk g b a d10 Казахский вариант устава уже готов, хочется получить текст
+ru ru f b a d11 Банк дал выписку за март, распознаем?
+ru ru g q a d12 важна безошибочная оцифровка каталога
+kk kk g b a d13 Маған өлеңдер жинағын оқитын бағдарлама ұсыныңызшы
+kk kk f f a d14 Күн сайын көп түбіртек келеді, жылдам өңдейтінін қалаймын
+kk ru s q l d15 Орысша хаттардың фотоларын дәл тану қажет, желіге шығуға болмайды
+kk kk+ru f b c d16 қазақша және орысша төлем құжаттарын сыртқы API арқылы өңдей аламыз
+kk kk s b a d17 Сабақ кестесінің суретін мәтінге айналдыруға бола ма?
+kk en g b l d18 Ағылшын тіліндегі баяндамаларды ешқайда жібермей оқу керек
+kk kk f q l d19 Шоттағы соманы қате оқуға болмайды, өңдеу тек мекеме ішінде
+kk kk g f c d20 Қуаты аз ноутбук, бұлтты пайдалануға болады, кітап оқытқым келеді
+kk kk s b l d21 Сканерленген беттерді интернетсіз оқуға арналғанын іздеймін
+kk ru g b a d22 Орысша жазылған жарғыны тану үшін не керек?
+kk kk f b a d23 Кіріс пен шығыс кестесін оқығым келеді
+kk kk g q a d24 Анықтамалықты барынша сапалы өңдегім келеді
+en en g b a d25 Any recommendations for a collection of poems?
+en en f f a d26 Utility bills are coming in by the truckload. Speed is key.
+en ru s q l d27 Captured Russian letters on my phone. Need the fewest errors possible on an isolated desktop.
+en kk+ru f b c d28 Kazakh and Russian tax returns. Fine to use a third-party provider
+en en s b a d29 Will this handle crooked photocopies?
+en kk g b l d30 Kazakh speeches have to be processed without an external connection
+en en f q l d31 The totals in these receipts must match perfectly, keep the files here
+en en g f c d32 Lightweight solution for resumes please, feel free to use the cloud
+en en s b l d33 No external services for those scans please
+en ru g b a d34 The charter is written in Russian
+en en f b a d35 Got a transaction log from the bank, any tips?
+en en g q a d36 Looking for top quality recognition for my index of names
+mix kk g b a d37 справочник на казахском, laptop 16GB
+mix en f f a d38 invoices in English, давай самый шустрый вариант
+mix kk s q l d39 Қазақша хаттардың суреті, высокая точность, offline only
+mix ru+kk f b c d40 ru и kk выписки, можно external API
+mix ru s b a d41 Russian receipts сняты под углом
+mix en g b l d42 Только английские резюме, no cloud
+mix kk f q l d43 Kazakh tax forms, дәлдік бірінші орында, закрытая сеть
+mix en g f c d44 статьи на английском, fast please, cloud works
+mix ru s b l d45 Тек жергілікті серверде, скан на русском
+mix ru+en g b a d46 EN+RU брошюры, что выбрать
+mix kk f b a d47 financial report на казахском
+mix ru g q a d48 Russian brochures, сапа маңызды

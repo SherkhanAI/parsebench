@@ -1,0 +1,2666 @@
+[
+  {
+    "id": "subq-snap-1.3",
+    "vendor": "Subquadratic",
+    "access": "api",
+    "hf_repo": null,
+    "license": "Proprietary",
+    "local_mlx": "no",
+    "api_base_url": "https://api.subq.ai/v1",
+    "openai_compatible": true,
+    "max_options": 2500,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 384000,
+    "image_input": true,
+    "aa": {
+      "index": 77.0,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "Decision Index v2.1 #1 (Dec 2026; ~76.9-77.0); top AA-Symmetry consistency; WildGuardTest retired in v2.1; no native IDK primitive (use explicit option or prob threshold). Snap 1.2 scored 72.6 at $137/1M tasks."
+    },
+    "cost_per_1m_tasks_usd": null,
+    "median_latency_s": 0.136,
+    "fit": {
+      "T1": "Отлично по качеству и скорости (до 256 вопросов и 2500 опций за 1 вызов), но cloud-only и ru/kk не верифицированы.",
+      "T2": "Топ-1 по качеству (384K контекст + до 16 изображений + сильный AA-Paperclip), не подходит для offline-банков.",
+      "T3": "Топ-1 по качеству в облаке (136 ms, легко вмещает OCR + health-флаги + скан страницы).",
+      "T4": "Сильная калибровка (Brier/AA-Symmetry); абстенция через порог вероятности или явный вариант 'unsure'."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "api_base_url",
+        "url": "https://api.subq.ai/v1",
+        "status": "verified"
+      },
+      {
+        "field": "openai_compatible",
+        "url": "https://api.subq.ai/v1",
+        "status": "verified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "verified"
+      },
+      {
+        "field": "image_input",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "verified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://api.subq.ai/v1",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "liquid-d1.3-ultra",
+    "vendor": "Liquid AI",
+    "access": "api",
+    "hf_repo": null,
+    "license": "Proprietary (API)",
+    "local_mlx": "no",
+    "api_base_url": null,
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 128000,
+    "image_input": true,
+    "aa": {
+      "index": 76.4,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "Decision Index v2.1 #2 native decision model (Dec 2026); near-top calibration. Launch v1.0 predecessor 'd1' had AA-Omniscience acc=41, non_halluc=2 (13.10.2026) — huge calibration improvement in d1.2/d1.3-ultra."
+    },
+    "cost_per_1m_tasks_usd": 133.0,
+    "median_latency_s": 0.191,
+    "fit": {
+      "T1": "Высокое качество и низкая цена ($0.04/1M in, $133/1M tasks), но cloud-only и ru/kk не верифицированы.",
+      "T2": "Отлично (text+image+audio, 128K ctx, сильное извлечение со счетов/чеков), только для cloud_ok.",
+      "T3": "Отлично для облачного роутинга OCR (191 ms, умеет смотреть и на изображение страницы).",
+      "T4": "Высокая калибровка v2.1; абстенция реализуется через явный класс или порог confidence."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/articles/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/articles/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "api_base_url",
+        "url": "https://www.liquid.ai",
+        "status": "unverified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://www.liquid.ai",
+        "status": "unverified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://huggingface.co/LiquidAI",
+        "status": "verified"
+      },
+      {
+        "field": "image_input",
+        "url": "https://www.liquid.ai",
+        "status": "verified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://www.liquid.ai",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "liquid-d1.2",
+    "vendor": "Liquid AI",
+    "access": "api",
+    "hf_repo": null,
+    "license": "Proprietary (API)",
+    "local_mlx": "no",
+    "api_base_url": null,
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 128000,
+    "image_input": true,
+    "aa": {
+      "index": 68.7,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": 41.0,
+      "non_halluc": 2.0,
+      "calibration_note": "v2.1 score 68.7 ($63/1M tasks, ~$0.02/1M in, Dec 2026). Note: omni_acc=41 and non_halluc=2 belong to v1.0 launch 'd1' (13.10.2026) and are NOT re-verified for d1.2."
+    },
+    "cost_per_1m_tasks_usd": 63.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Дёшево ($63/1M tasks), но cloud-only и без заявленного ru/kk.",
+      "T2": "Хороший бюджетный cloud-вариант с vision.",
+      "T3": "Подходит для бюджетного облачного вердикта OCR.",
+      "T4": "Требует проверки абстенции на нашем бенче (у v1.0 d1 был критически низкий non_halluc=2)."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/articles/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/articles/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "api_base_url",
+        "url": "https://www.liquid.ai",
+        "status": "unverified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://www.liquid.ai",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://www.liquid.ai",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "liquid-d1-3b-open",
+    "vendor": "Liquid AI",
+    "access": "open_weights",
+    "hf_repo": "LiquidAI/d1-3B",
+    "license": "LFM Open License v1.0 (commercial cap $10M annual revenue)",
+    "local_mlx": "unknown",
+    "api_base_url": null,
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "ru: listed in HF card; kk: not listed",
+    "context_tokens": 32768,
+    "image_input": true,
+    "aa": {
+      "index": null,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "Open-weight 3B/2B siblings (LiquidAI/d1-3B, LiquidAI/d1-2B) with GGUF/llama.cpp support; separate AA v2.1 score not verified."
+    },
+    "cost_per_1m_tasks_usd": null,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Компактный (3B, GGUF/llama.cpp), но лицензия с порогом $10M выручки мешает банкам.",
+      "T2": "Поддерживает изображения (SigLIP), 32K ctx, интересен для edge при согласовании лицензии.",
+      "T3": "Малый RAM (~2-3 GB в GGUF), но качество на ru/kk и калибровка не верифицированы.",
+      "T4": "Требует локальной валидации ECE и порогов."
+    },
+    "sources": [
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/LiquidAI/d1-3B",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/LiquidAI/d1-3B",
+        "status": "verified"
+      },
+      {
+        "field": "local_mlx",
+        "url": "https://huggingface.co/LiquidAI/d1-3B",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/LiquidAI/d1-3B",
+        "status": "unverified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://huggingface.co/LiquidAI/d1-3B",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "baselabs-bison-1-31b",
+    "vendor": "Base Labs (Baseten)",
+    "access": "both",
+    "hf_repo": "baselabs/bison-1",
+    "license": "Gemma 4 Terms of Use + MIT (fine-tune components) (HF card: other)",
+    "local_mlx": "yes",
+    "api_base_url": "https://llmtr.com/v1",
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "no (HF card lists en only)",
+    "context_tokens": 131072,
+    "image_input": true,
+    "aa": {
+      "index": 75.9,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "Decision Index v2.1 #1 open-weight decision model (75.9, Dec 2026); Gemma-4-31B base; block-bidirectional attention mask requires custom MLX runner (e.g. pratikgx/bison-1-MLX-4bit / mlx-decision)."
+    },
+    "cost_per_1m_tasks_usd": 345.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Избыточен по весу (31B, ~18-20 GB в 4-bit MLX) для короткого запроса T1; хорош только на 32+ GB Mac.",
+      "T2": "Топ-1 open-weight по качеству (75.9, 128K ctx, vision, Gemma-4 база), если хватает >=24-32 GB RAM.",
+      "T3": "Сильнейший open-weight роутер/судья OCR на 32+ GB Apple Silicon или внутреннем GPU-сервере.",
+      "T4": "Высокая калибровка (v2.1=75.9); пороги абстенции + опция 'unsure'."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/baselabs/bison-1",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/baselabs/bison-1",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://huggingface.co/baselabs/bison-1",
+        "status": "verified"
+      },
+      {
+        "field": "local_mlx",
+        "url": "https://huggingface.co/pratikgx/bison-1-MLX-4bit",
+        "status": "verified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://huggingface.co/baselabs/bison-1",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/baselabs/bison-1",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "nace-drex-max-v1.1",
+    "vendor": "Nace.AI",
+    "access": "both",
+    "hf_repo": "nace-ai/drex-max-v1",
+    "license": "Nace.AI Open RAIL-M",
+    "local_mlx": "yes",
+    "api_base_url": null,
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 262800,
+    "image_input": true,
+    "aa": {
+      "index": 72.6,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "Decision Index v2.1 score 72.6 (Dec 2026); Pareto cost-efficiency ($102-103/1M tasks, bills doc state once); 27B dense multimodal; local via custom llama.cpp/Ollama/Kapitsa/MLX."
+    },
+    "cost_per_1m_tasks_usd": 103.0,
+    "median_latency_s": 0.171,
+    "fit": {
+      "T1": "Слишком тяжёлый локально (27B) для простого T1; хорош через API ($103/1M tasks).",
+      "T2": "Сильный кандидат для сканов/документов (262K ctx + vision, биллинг документа 1 раз на все вопросы).",
+      "T3": "Отличный баланс качества и цены в API; локально требует >=24 GB RAM и кастомный раннер.",
+      "T4": "Хорошая калибровка в v2.1; абстенция через пороги вероятности."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://nace.ai",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/nace-ai/drex-max-v1",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/nace-ai/drex-max-v1",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://huggingface.co/nace-ai/drex-max-v1",
+        "status": "verified"
+      },
+      {
+        "field": "api_base_url",
+        "url": "https://nace.ai",
+        "status": "unverified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://nace.ai",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/nace-ai/drex-max-v1",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "fastino-glide-v1.2",
+    "vendor": "Fastino Labs",
+    "access": "both",
+    "hf_repo": "fastino/GLiDE-27B",
+    "license": "Fastino Community License (restrictive/non-OSI)",
+    "local_mlx": "unknown",
+    "api_base_url": "https://api.fastino.ai/v1/systemone",
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": null,
+    "image_input": true,
+    "aa": {
+      "index": 72.5,
+      "wildguard": 95.0,
+      "when2call": 84.0,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "v2.1 score 72.5 (Dec 2026) at $780/1M tasks. Launch v1.0 GLiDE (13.10.2026) scored index=54, WildGuardTest=95 (#1), When2Call=84 (tied #1). Smaller 0.4B/0.8B/9B/27B HF variants exist."
+    },
+    "cost_per_1m_tasks_usd": 780.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Высокий When2Call (84 в v1.0), но дорогая тарификация per-question ($780/1M tasks) и закрытая коммьюнити-лицензия.",
+      "T2": "Высокое качество (72.5), но контекст и коммерческая лицензия для банков требуют проверки.",
+      "T3": "Сильный в роутинге (When2Call=84), но уступает по цене/лицензии Perplexity Decider и SubQ/Celeris.",
+      "T4": "Хорошая калибровка в v2.1; порог вероятности + опция 'unsure'."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/articles/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/articles/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/fastino/GLiDE",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/fastino/GLiDE",
+        "status": "verified"
+      },
+      {
+        "field": "api_base_url",
+        "url": "https://api.fastino.ai/v1/systemone",
+        "status": "verified"
+      },
+      {
+        "field": "local_mlx",
+        "url": "https://huggingface.co/fastino/GLiDE",
+        "status": "unverified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://huggingface.co/fastino/GLiDE",
+        "status": "unverified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://huggingface.co/fastino/GLiDE",
+        "status": "unverified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/fastino/GLiDE",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "baselabs-mammoth-1-27b",
+    "vendor": "Base Labs (Baseten)",
+    "access": "both",
+    "hf_repo": "baselabs/mammoth-1",
+    "license": "MIT (fine-tune) / Qwen3.5 base (HF card: other)",
+    "local_mlx": "unknown",
+    "api_base_url": "https://llmtr.com/v1",
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "no (HF card lists en only)",
+    "context_tokens": 16384,
+    "image_input": true,
+    "aa": {
+      "index": 72.0,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "Decision Index v2.1 ~72-73 (Dec 2026); Qwen3.5-27B base; 16K strict context limit (rejects longer prompts rather than truncating)."
+    },
+    "cost_per_1m_tasks_usd": null,
+    "median_latency_s": 0.65,
+    "fit": {
+      "T1": "Qwen3.5 база даёт перспективу по ru/kk, но 27B тяжеловесен для T1.",
+      "T2": "16K ctx хватает для 1 страницы OCR (2-4K токенов) + vision; но нет готового MLX-репо.",
+      "T3": "Сильный open-weight (72.0), MIT, подходит на внутренний GPU-сервер.",
+      "T4": "Хорошая калибровка в v2.1; абстенция через пороги вероятности."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/baselabs/mammoth-1",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/baselabs/mammoth-1",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://huggingface.co/baselabs/mammoth-1",
+        "status": "verified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://www.baseten.co",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "local_mlx",
+        "url": "https://huggingface.co/baselabs/mammoth-1",
+        "status": "unverified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://huggingface.co/baselabs/mammoth-1",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/baselabs/mammoth-1",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "perplexity-decider-v1.3",
+    "vendor": "Perplexity AI",
+    "access": "both",
+    "hf_repo": "perplexity-ai/pplx-decider-v1.3",
+    "license": "Apache-2.0 (not gated on HF)",
+    "local_mlx": "yes",
+    "api_base_url": "https://api.perplexity.ai",
+    "openai_compatible": false,
+    "max_options": 255,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 262144,
+    "image_input": true,
+    "aa": {
+      "index": 70.4,
+      "wildguard": 94.0,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "v2.1 score 70.4 ($68/1M tasks, ~$0.02/1M in, Dec 2026); 27B Qwen base; Apache-2.0; MLX 4-bit port exists (mlx-community/pplx-decider-v1.3-4bit, requires custom decider_mlx.py). Note: wildguard=94 is from v1.0 launch 'Decider v1.1 27B' (13.10.2026)."
+    },
+    "cost_per_1m_tasks_usd": 68.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Отлично по API ($68/1M tasks) и Qwen-базе; локально 27B 4-bit (~16 GB) тяжеловат для 16 GB Mac.",
+      "T2": "Лучший Apache-2.0 open-weight для банков (262K ctx, vision, + locate-спаны, MLX 4-bit на 24-32+ GB Mac).",
+      "T3": "Топ-выбор для on-prem банков на 24-32 GB Apple Silicon / GPU и по цене в API ($68/1M).",
+      "T4": "Сильная калибровка + 255 опций + параллельные noul; абстенция по порогу confidence."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/articles/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/perplexity-ai/pplx-decider-v1.3",
+        "status": "verified"
+      },
+      {
+        "field": "local_mlx",
+        "url": "https://huggingface.co/mlx-community/pplx-decider-v1.3-4bit",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/perplexity-ai/pplx-decider-v1.3",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://huggingface.co/perplexity-ai/pplx-decider-v1.3",
+        "status": "verified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://huggingface.co/perplexity-ai/pplx-decider-v1.3",
+        "status": "verified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/perplexity-ai/pplx-decider-v1.3",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "microsoft-decision-1.1",
+    "vendor": "Microsoft",
+    "access": "api",
+    "hf_repo": null,
+    "license": "Proprietary",
+    "local_mlx": "no",
+    "api_base_url": null,
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 32768,
+    "image_input": true,
+    "aa": {
+      "index": 67.8,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "v2.1 score 67.8-68.0 ($139.64/1M tasks, 123 ms E2E, Dec 2026); Gemma-4-26B-A4B MoE base, up to 8 images. Launch v1.0 Microsoft-Decision-1 (Qwen3.5-9B) scored 54 (13.10.2026)."
+    },
+    "cost_per_1m_tasks_usd": 140.0,
+    "median_latency_s": 0.123,
+    "fit": {
+      "T1": "Быстрый (123 ms), корпоративный Azure/Foundry, но cloud-only и ru/kk не верифицированы.",
+      "T2": "32K ctx + до 8 изображений, хорошо для Azure-стека.",
+      "T3": "Сильный в агентном роутинге и быстрый (123 ms), только cloud_ok.",
+      "T4": "Хорошая калибровка; абстенция через порог вероятности."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://azure.microsoft.com",
+        "status": "verified"
+      },
+      {
+        "field": "image_input",
+        "url": "https://azure.microsoft.com",
+        "status": "verified"
+      },
+      {
+        "field": "api_base_url",
+        "url": "https://azure.microsoft.com",
+        "status": "unverified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://azure.microsoft.com",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://azure.microsoft.com",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "baselabs-elephant-1-9b",
+    "vendor": "Base Labs (Baseten)",
+    "access": "both",
+    "hf_repo": "baselabs/elephant-1",
+    "license": "MIT (fine-tune) / Qwen3.5 base (HF card: other)",
+    "local_mlx": "unknown",
+    "api_base_url": "https://llmtr.com/v1",
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "no (HF card lists en only)",
+    "context_tokens": 16384,
+    "image_input": true,
+    "aa": {
+      "index": 66.4,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "v2.1 score 66.4 ($92/1M tasks, ~$0.035/1M in, Dec 2026); Qwen3.5-9B base; 16K strict max length; Baseten P50 ~0.50s."
+    },
+    "cost_per_1m_tasks_usd": 92.0,
+    "median_latency_s": 0.5,
+    "fit": {
+      "T1": "9B Qwen3.5 база (MIT), перспективен локально на 16 GB Mac, если портировать в MLX.",
+      "T2": "16K ctx + vision хватает на 1 страницу; ждёт стабильного MLX-порта.",
+      "T3": "Хороший баланс размер/качество (66.4 при 9B), но готовый MLX не верифицирован.",
+      "T4": "Приемлемая калибровка; абстенция через пороги вероятности."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://www.baseten.co",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/baselabs/elephant-1",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/baselabs/elephant-1",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://huggingface.co/baselabs/elephant-1",
+        "status": "verified"
+      },
+      {
+        "field": "local_mlx",
+        "url": "https://huggingface.co/baselabs/elephant-1",
+        "status": "unverified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://huggingface.co/baselabs/elephant-1",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/baselabs/elephant-1",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "typesafe-jev-1.14",
+    "vendor": "TypeSafe AI",
+    "access": "api",
+    "hf_repo": null,
+    "license": "Proprietary",
+    "local_mlx": "no",
+    "api_base_url": "https://api.typesafe.ai/v1/systemone",
+    "openai_compatible": false,
+    "max_options": 255,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 262144,
+    "image_input": true,
+    "aa": {
+      "index": 66.2,
+      "wildguard": 94.0,
+      "when2call": 81.0,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "v2.1 score 66.2 ($156/1M tasks, $0.042/1M in, Dec 2026); Jev 1.14 adds 262K ctx + image 'box'. Launch v1.0 Jev 1.13 (13.10.2026) was #1 overall (58), WildGuardTest=94, When2Call=81, HLE=21 — v1.0 sub-scores copied for reference."
+    },
+    "cost_per_1m_tasks_usd": 156.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Эталонный System One API (255 опций, параллельные noul), но уступил лидерам v2.1 и дороже Perplexity/Celeris.",
+      "T2": "262K ctx + image, хороший API-кандидат, но cloud-only.",
+      "T3": "Проверенный When2Call (81 в v1.0), подходит для облачного роутинга.",
+      "T4": "Отдаёт probability + отдельный confidence; абстенция по порогу."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/articles/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/articles/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "api_base_url",
+        "url": "https://typesafe.ai",
+        "status": "verified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://typesafe.ai",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://typesafe.ai",
+        "status": "verified"
+      },
+      {
+        "field": "image_input",
+        "url": "https://typesafe.ai",
+        "status": "verified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://typesafe.ai",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "google-gemini-decision-1",
+    "vendor": "Google",
+    "access": "api",
+    "hf_repo": null,
+    "license": "Proprietary",
+    "local_mlx": "no",
+    "api_base_url": "https://generativelanguage.googleapis.com/v1beta/decisions",
+    "openai_compatible": false,
+    "max_options": 255,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 262144,
+    "image_input": true,
+    "aa": {
+      "index": 66.0,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "v2.1 score 66.0 ($345/1M tasks, $0.10/1M in, ~150-250ms E2E, Dec 2026); top calibration error (~0.025). Docs explicitly confirm NO native 'I don't know' (noul probs clamped to [0.01, 0.99])."
+    },
+    "cost_per_1m_tasks_usd": 345.0,
+    "median_latency_s": 0.2,
+    "fit": {
+      "T1": "До 1000 вопросов в 1 вызове, сильная мультиязычность базы Gemini, но дорого ($345/1M tasks) и cloud-only.",
+      "T2": "Уникальный плюс: принимает нативный PDF/изображения (262K ctx) без предварительного OCR!",
+      "T3": "Отличная калибровка (ECE ~0.025), но дороже SubQ/Perplexity/Celeris.",
+      "T4": "Лучшая калибровка для пороговой абстенции, но нет нативного IDK — обязателен порог confidence в коде."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://blog.google",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "api_base_url",
+        "url": "https://ai.google.dev",
+        "status": "verified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://ai.google.dev",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://ai.google.dev",
+        "status": "verified"
+      },
+      {
+        "field": "image_input",
+        "url": "https://ai.google.dev",
+        "status": "verified"
+      },
+      {
+        "field": "aa.calibration_note",
+        "url": "https://blog.google",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://ai.google.dev",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "perplexity-decider-flash-v1.3",
+    "vendor": "Perplexity AI",
+    "access": "both",
+    "hf_repo": "perplexity-ai/pplx-decider-flash-v1.3",
+    "license": "Apache-2.0 (not gated on HF)",
+    "local_mlx": "yes",
+    "api_base_url": "https://api.perplexity.ai",
+    "openai_compatible": false,
+    "max_options": 255,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 262144,
+    "image_input": true,
+    "aa": {
+      "index": 64.1,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "v2.1 score 64.1 ($34/1M tasks, ~$0.01/1M in, Dec 2026); 4B distilled Qwen-based multimodal model; Apache-2.0; runs on 8-16 GB Apple Silicon via MLX/Ollama."
+    },
+    "cost_per_1m_tasks_usd": 34.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Топ-1 локальный decision-кандидат для 8-16 GB Mac (4B, Apache-2.0, Qwen база, 255 опций + noul, $34/1M в API).",
+      "T2": "Топ-1 компактный локальный для 16 GB Mac (262K ctx + vision + locate), нужно проверить kk.",
+      "T3": "Топ-1 локальный decision-роутер для машин с 8-16 GB RAM (не конкурирует за память с OCR-VLM).",
+      "T4": "Отдаёт откалиброванные вероятности по всем опциям; абстенция по порогу + опция 'unsure'."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3",
+        "status": "verified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3",
+        "status": "verified"
+      },
+      {
+        "field": "local_mlx",
+        "url": "https://huggingface.co/mlx-community",
+        "status": "verified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "inception-mercury-decide",
+    "vendor": "Inception Labs",
+    "access": "api",
+    "hf_repo": null,
+    "license": "Proprietary",
+    "local_mlx": "no",
+    "api_base_url": null,
+    "openai_compatible": false,
+    "max_options": 255,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 32768,
+    "image_input": true,
+    "aa": {
+      "index": 62.1,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "v2.1 score 62.1 ($70/1M tasks, ~$0.02-0.04/1M in, Dec 2026); diffusion-based decision model; 33K-66K ctx depending on router."
+    },
+    "cost_per_1m_tasks_usd": 70.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Средний балл (62.1), уступает Perplexity Decider ($68, 70.4) и Celeris ($14, 62.0).",
+      "T2": "Принимает изображения и до 33K токенов, но нет преимуществ перед лидерами v2.1.",
+      "T3": "Вторичный вариант в облаке (уступает SubQ/Perplexity/Celeris по цене-качеству).",
+      "T4": "Вероятности отдаёт, но калибровка слабее топ-группы."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "max_options",
+        "url": "https://www.inceptionlabs.ai",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://openrouter.ai",
+        "status": "verified"
+      },
+      {
+        "field": "image_input",
+        "url": "https://www.inceptionlabs.ai",
+        "status": "verified"
+      },
+      {
+        "field": "api_base_url",
+        "url": "https://www.inceptionlabs.ai",
+        "status": "unverified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://www.inceptionlabs.ai",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "celeris-1.1-decision",
+    "vendor": "Celeris Labs",
+    "access": "api",
+    "hf_repo": null,
+    "license": "Proprietary",
+    "local_mlx": "no",
+    "api_base_url": null,
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 131072,
+    "image_input": true,
+    "aa": {
+      "index": 62.0,
+      "wildguard": null,
+      "when2call": 84.0,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "v2.1 score 62.0 ($14/1M tasks, $0.004/1M in, ~61 ms / 40-67 ms latency — fastest & cheapest on AA v2.1, Dec 2026). Note: when2call=84 is from v1.0 launch 'Celeris-1 Decision' (13.10.2026)."
+    },
+    "cost_per_1m_tasks_usd": 14.0,
+    "median_latency_s": 0.061,
+    "fit": {
+      "T1": "Топ-1 по цене/скорости в облаке ($14/1M tasks, 61 ms, When2Call=84 в v1.0); ru/kk не верифицированы.",
+      "T2": "Топ-1 по цене/скорости (131K ctx + vision + 61 ms), но уступает по точности SubQ/d1.3.",
+      "T3": "Топ-1 по цене/скорости для высоконагруженного облачного роутинга OCR ($14/1M, 61 ms, опциональный 1-строчный reason).",
+      "T4": "Калибровка ниже топ-5 (индекс 62.0) — требуется перекалибровка (temperature scaling) на нашем бенче."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/articles/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://celeris.ai",
+        "status": "verified"
+      },
+      {
+        "field": "image_input",
+        "url": "https://celeris.ai",
+        "status": "verified"
+      },
+      {
+        "field": "api_base_url",
+        "url": "https://celeris.ai",
+        "status": "unverified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://celeris.ai",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://celeris.ai",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "cloudflare-clef",
+    "vendor": "Cloudflare",
+    "access": "both",
+    "hf_repo": "Cloudflare/clef",
+    "license": "Apache-2.0",
+    "local_mlx": "yes",
+    "api_base_url": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/cloudflare/clef",
+    "openai_compatible": false,
+    "max_options": 255,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 65536,
+    "image_input": true,
+    "aa": {
+      "index": 60.3,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "v2.1 score 60.3 (Dec 2026); 27B Qwen base; Apache-2.0; MLX port exists (mlx-community/clef-4bit); Workers AI $0.24/1M input, ~209 ms vendor avg."
+    },
+    "cost_per_1m_tasks_usd": null,
+    "median_latency_s": 0.209,
+    "fit": {
+      "T1": "Apache-2.0 + MLX 4-bit, но 27B тяжеловесен и ниже по качеству, чем Perplexity Decider v1.3 (70.4) того же размера.",
+      "T2": "64K ctx + vision + Apache-2.0, запасной локальный вариант на 24-32 GB Mac.",
+      "T3": "Уступает Perplexity Decider v1.3 (70.4 vs 60.3) и Decider Flash 4B (64.1 vs 60.3).",
+      "T4": "Ниже калибровка по v2.1; пороги нужно калибровать отдельно."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/Cloudflare/clef",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/Cloudflare/clef",
+        "status": "verified"
+      },
+      {
+        "field": "local_mlx",
+        "url": "https://huggingface.co/mlx-community/clef-4bit",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://developers.cloudflare.com/workers-ai/models/",
+        "status": "verified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://developers.cloudflare.com/workers-ai/models/",
+        "status": "verified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://blog.cloudflare.com",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/Cloudflare/clef",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "openai-gpt-6-luna-decisions",
+    "vendor": "OpenAI",
+    "access": "api",
+    "hf_repo": null,
+    "license": "Proprietary",
+    "local_mlx": "no",
+    "api_base_url": "https://api.openai.com/v1/decisions",
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": null,
+    "image_input": true,
+    "aa": {
+      "index": 60.0,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "v2.1 score 60.0 (Dec 2026) — below decision-model median (~67); $0.10/1M input ($0 output) with prompt caching and ZDR/HIPAA; up to 10x faster than Responses API, but exact median_latency_s unverified."
+    },
+    "cost_per_1m_tasks_usd": null,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Удобно, если уже есть OPENAI_API_KEY в parsebench, но индекс (60.0) заметно ниже лидеров.",
+      "T2": "Принимает изображения и JSON, но проигрывает SubQ/d1.3/Gemini/Perplexity по качеству.",
+      "T3": "Слабее специализированных decision-моделей при сопоставимой цене ($0.10/1M in).",
+      "T4": "Средняя калибровка (60.0); требует калибровки порогов."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "api_base_url",
+        "url": "https://platform.openai.com",
+        "status": "verified"
+      },
+      {
+        "field": "image_input",
+        "url": "https://platform.openai.com",
+        "status": "verified"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://platform.openai.com",
+        "status": "unverified"
+      },
+      {
+        "field": "max_options",
+        "url": "https://platform.openai.com",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://platform.openai.com",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "cloudflare-clef-omni",
+    "vendor": "Cloudflare",
+    "access": "both",
+    "hf_repo": "Cloudflare/clef-omni",
+    "license": "Apache-2.0",
+    "local_mlx": "yes",
+    "api_base_url": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/cloudflare/clef-omni",
+    "openai_compatible": false,
+    "max_options": 255,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 64000,
+    "image_input": true,
+    "aa": {
+      "index": 57.8,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "v2.1 score 57.8 (Dec 2026); 30B-A3B MoE (3B active) with audio/video/image; Apache-2.0; MLX 4-bit port exists (mlx-community/clef-omni-4bit)."
+    },
+    "cost_per_1m_tasks_usd": null,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Неоптимально: 30B весов ради аудио/видео при низком индексе 57.8.",
+      "T2": "Уступает Perplexity Decider v1.3 / Flash v1.3 и Bison-1.",
+      "T3": "Низкий балл (57.8) — не рекомендован для роутинга OCR.",
+      "T4": "Слабее конкурентов по v2.1."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/Cloudflare/clef-omni",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/Cloudflare/clef-omni",
+        "status": "verified"
+      },
+      {
+        "field": "local_mlx",
+        "url": "https://huggingface.co/mlx-community/clef-omni-4bit",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://developers.cloudflare.com/workers-ai/models/",
+        "status": "verified"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/Cloudflare/clef-omni",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "cloudflare-clef-flash",
+    "vendor": "Cloudflare",
+    "access": "both",
+    "hf_repo": "Cloudflare/clef-flash",
+    "license": "Apache-2.0",
+    "local_mlx": "yes",
+    "api_base_url": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/cloudflare/clef-flash",
+    "openai_compatible": false,
+    "max_options": 255,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 24576,
+    "image_input": true,
+    "aa": {
+      "index": 57.1,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "Vendor-reported ~57.1 on Decision Index (Dec 2026; 9B Qwen base, Apache-2.0, mlx-community/clef-flash-4bit); ultra-low 39 ms hot-path latency on Workers AI ($0.038-$0.09/1M in)."
+    },
+    "cost_per_1m_tasks_usd": null,
+    "median_latency_s": 0.039,
+    "fit": {
+      "T1": "Сверхбыстрый edge-вариант (39 ms, Apache-2.0, MLX 4-bit ~5.5 GB), но ниже по индексу, чем Decider Flash v1.3 (64.1, 4B).",
+      "T2": "24K ctx хватает на 1 страницу, но качество ниже 4B Perplexity Decider Flash.",
+      "T3": "Хорош по задержке (39 ms), но слабее по качеству (57.1).",
+      "T4": "Требует калибровки на локальном бенче."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://blog.cloudflare.com",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/Cloudflare/clef-flash",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/Cloudflare/clef-flash",
+        "status": "verified"
+      },
+      {
+        "field": "local_mlx",
+        "url": "https://huggingface.co/mlx-community/clef-flash-4bit",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://developers.cloudflare.com/workers-ai/models/",
+        "status": "verified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://blog.cloudflare.com",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/Cloudflare/clef-flash",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "anthropic-claude-haiku-5.5-max",
+    "vendor": "Anthropic",
+    "access": "api",
+    "hf_repo": null,
+    "license": "Proprietary",
+    "local_mlx": "no",
+    "api_base_url": "https://api.anthropic.com/v1/messages",
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": false,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 1000000,
+    "image_input": true,
+    "aa": {
+      "index": 76.5,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "LLM baseline on Decision Index v2.1 (76.5, Dec 2026) with Max reasoning effort; $6,200/1M tasks (~45-440x pricier than native decision models); Anthropic API does not expose raw token logprobs natively (verbalized/harness probabilities). | NOT FOUND on AA leaderboard page text (Claude check 2026-12-12)"
+    },
+    "cost_per_1m_tasks_usd": 6200.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Неоправданно дорого ($6,200/1M tasks) и медленно (Max thinking) для классификации.",
+      "T2": "Только как teacher/oracle для полуавтоматической разметки бенча, не для продакшена.",
+      "T3": "Слишком дорого и медленно для inline-роутинга OCR.",
+      "T4": "Высокий индекс (76.5), но нет нативных logprobs по всем опциям."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://www.anthropic.com",
+        "status": "verified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://www.anthropic.com",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "anthropic-claude-haiku-5.5-low",
+    "vendor": "Anthropic",
+    "access": "api",
+    "hf_repo": null,
+    "license": "Proprietary",
+    "local_mlx": "no",
+    "api_base_url": "https://api.anthropic.com/v1/messages",
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": false,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 1000000,
+    "image_input": true,
+    "aa": {
+      "index": 67.2,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "LLM baseline mentioned in launch article; v2.1 score 67.2 at $861/1M tasks (Dec 2026) — outperformed and undercut by native decision models (Perplexity Decider v1.3: 70.4 at $68; d1.3-ultra: 76.4 at $133). | NOT FOUND on AA leaderboard page text (Claude check 2026-12-12)"
+    },
+    "cost_per_1m_tasks_usd": 861.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Проигрывает decision-моделям в 10-60x по цене при более низком качестве.",
+      "T2": "Уступает SubQ/d1.3/Decider v1.3 и по качеству (67.2), и по цене ($861/1M).",
+      "T3": "Нецелесообразно: нет нативных вероятностей, дорого.",
+      "T4": "Без нативных вероятностей калибровка абстенции хуже decision-моделей."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://www.anthropic.com",
+        "status": "verified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://www.anthropic.com",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "openai-gpt-6-luna-max",
+    "vendor": "OpenAI",
+    "access": "api",
+    "hf_repo": null,
+    "license": "Proprietary",
+    "local_mlx": "no",
+    "api_base_url": "https://api.openai.com/v1",
+    "openai_compatible": true,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 1000000,
+    "image_input": true,
+    "aa": {
+      "index": 75.7,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "LLM baseline (Max effort) on Decision Index v2.1: 75.7 at $1,500/1M tasks (Dec 2026); logprobs available on chat/completions for single-token classification."
+    },
+    "cost_per_1m_tasks_usd": 1500.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Избыточно дорого ($1,500/1M tasks) по сравнению с decision-моделями.",
+      "T2": "Хорош как эталонный oracle для разметки, но дорогой для продакшена.",
+      "T3": "Дорого для массового роутинга; оправдан только для редкого fallback.",
+      "T4": "Сильное качество (75.7), но высокая стоимость."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "api_base_url",
+        "url": "https://platform.openai.com",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://platform.openai.com",
+        "status": "verified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://platform.openai.com",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "openai-gpt-6-luna-low",
+    "vendor": "OpenAI",
+    "access": "api",
+    "hf_repo": null,
+    "license": "Proprietary",
+    "local_mlx": "no",
+    "api_base_url": "https://api.openai.com/v1",
+    "openai_compatible": true,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 1000000,
+    "image_input": true,
+    "aa": {
+      "index": 68.8,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "LLM baseline mentioned in launch article; v2.1 score 68.8 at $485/1M tasks (Dec 2026) — OpenAI-compatible drop-in replacement for gpt-4o-mini in parsebench, but 7x pricier than Perplexity Decider v1.3."
+    },
+    "cost_per_1m_tasks_usd": 485.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Drop-in замена gpt-4o-mini в текущем recommender.py (OpenAI-compat), но в 7-35x дороже decision-моделей.",
+      "T2": "Работает без смены API-клиента, но проигрывает SubQ/d1.3/Decider v1.3 по цене и качеству.",
+      "T3": "Приемлем как временный cloud-fallback при наличии только OPENAI_API_KEY.",
+      "T4": "Возможны logprobs по 1-токенным меткам, но калибровка ниже топ decision-моделей."
+    },
+    "sources": [
+      {
+        "field": "aa.index",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "cost_per_1m_tasks_usd",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified",
+        "note": "chart-only on AA page; not verifiable from text (Claude check 2026-12-12)"
+      },
+      {
+        "field": "api_base_url",
+        "url": "https://platform.openai.com",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://platform.openai.com",
+        "status": "verified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://platform.openai.com",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.wildguard",
+        "url": "https://artificialanalysis.ai/methodology/decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.when2call",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.omni_acc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      },
+      {
+        "field": "aa.non_halluc",
+        "url": "https://artificialanalysis.ai/evaluations/artificial-analysis-decision-index",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "mlx-qwen3.5-4b-logprobs",
+    "vendor": "Alibaba / mlx-community (non-AA alternative)",
+    "access": "open_weights",
+    "hf_repo": "mlx-community/Qwen3.5-4B-MLX-4bit",
+    "license": "Apache-2.0",
+    "local_mlx": "yes",
+    "api_base_url": "http://localhost:8080/v1",
+    "openai_compatible": true,
+    "max_options": null,
+    "multi_label": false,
+    "returns_probs": true,
+    "langs_ru_kk": "yes",
+    "context_tokens": 32768,
+    "image_input": true,
+    "aa": {
+      "index": null,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "Non-AA local alternative: already in parsebench MODELS.md (2.8 GB disk, ~4.2 GB RAM, 96.9% KK-F1); single-forward logit/logprob extraction over 1-token class labels (A/B/C/D) via mlx_lm or mlx_lm.server; requires temperature scaling for calibration."
+    },
+    "cost_per_1m_tasks_usd": 0.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Нулевая стоимость весов (уже кэшируется в parsebench), проверенный ru+kk; multi-label требует K бинарных проходов с KV-кэшем префикса.",
+      "T2": "Влезает вся страница (32K ctx) + vision; быстрый 1-токенный prefill-only проход на MLX.",
+      "T3": "Надёжный offline-вариант с верифицированным казахским; нужна калибровка temperature scaling.",
+      "T4": "Явная буква для 'unsure' + энтропия/max-prob логитов после temperature scaling."
+    },
+    "sources": [
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/mlx-community/Qwen3.5-4B-MLX-4bit",
+        "status": "verified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "file://./src/parsebench/recommender.py",
+        "status": "verified"
+      },
+      {
+        "field": "local_mlx",
+        "url": "https://github.com/ml-explore/mlx-lm",
+        "status": "verified"
+      },
+      {
+        "field": "openai_compatible",
+        "url": "https://github.com/ml-explore/mlx-lm",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/mlx-community/Qwen3.5-4B-MLX-4bit",
+        "status": "unverified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://github.com/ml-explore/mlx-lm",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "mlx-gemma-3-4b-logprobs",
+    "vendor": "Google / mlx-community (non-AA alternative)",
+    "access": "open_weights",
+    "hf_repo": "mlx-community/gemma-3-4b-it-4bit",
+    "license": "Gemma Terms of Use",
+    "local_mlx": "yes",
+    "api_base_url": "http://localhost:8080/v1",
+    "openai_compatible": true,
+    "max_options": null,
+    "multi_label": false,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 131072,
+    "image_input": true,
+    "aa": {
+      "index": null,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "Non-AA local alternative: 4B multimodal MLX (~2.5-3.5 GB RAM), 128K ctx, single-forward logprobs via mlx_lm; needs temperature scaling; Kazakh calibration unverified."
+    },
+    "cost_per_1m_tasks_usd": 0.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Быстрый локальный 4B на 8-16 GB Mac, но уступает Qwen3.5-4B по доказанной поддержке kk и лицензии (Gemma Terms vs Apache-2.0).",
+      "T2": "128K ctx + vision в 4-bit MLX, полезен для сравнения с Qwen3.5-4B.",
+      "T3": "Подходит для offline-роутинга с logprobs + temperature scaling.",
+      "T4": "Требует калибровки логитов на нашем бенче."
+    },
+    "sources": [
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/mlx-community/gemma-3-4b-it-4bit",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://ai.google.dev/gemma/terms",
+        "status": "verified"
+      },
+      {
+        "field": "local_mlx",
+        "url": "https://github.com/ml-explore/mlx-lm",
+        "status": "verified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/mlx-community/gemma-3-4b-it-4bit",
+        "status": "unverified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://github.com/ml-explore/mlx-lm",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "gliclass-multilang-ultra",
+    "vendor": "Knowledgator (non-AA alternative)",
+    "access": "open_weights",
+    "hf_repo": "knowledgator/gliclass-multilang-ultra",
+    "license": "Apache-2.0",
+    "local_mlx": "no",
+    "api_base_url": null,
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "no (HF card lists uk, not ru/kk)",
+    "context_tokens": 1024,
+    "image_input": false,
+    "aa": {
+      "index": null,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "Non-AA zero-shot encoder: single-pass multi-label probabilities; runs fast on Apple Silicon via PyTorch MPS/ONNX (not native MLX); trained on ~20 languages (ru supported, kk relies on cross-lingual transfer — unverified). Modern/v4 variants support up to 8192 tokens."
+    },
+    "cost_per_1m_tasks_usd": 0.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Сильный zero-shot локальный кандидат для короткого T1 (нативный multi-label + вероятности, <1 GB RAM, без LLM), но проверить kk.",
+      "T2": "Ограничение 1024 токенов (нужен чанкинг или переход на v4/modern 8192-токенный вариант).",
+      "T3": "Слабее на логике health-флагов + длинный OCR (>1024 токенов не влезет целиком).",
+      "T4": "Даёт вероятности по всем меткам; абстенция по порогу max(p) < tau."
+    },
+    "sources": [
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/knowledgator/gliclass-multilang-ultra",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/knowledgator/gliclass-multilang-ultra",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://huggingface.co/knowledgator/gliclass-multilang-ultra",
+        "status": "verified"
+      },
+      {
+        "field": "multi_label",
+        "url": "https://github.com/Knowledgator/GLiClass",
+        "status": "verified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/knowledgator/gliclass-multilang-ultra",
+        "status": "unverified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://github.com/Knowledgator/GLiClass",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "gliner-multi-v2.1",
+    "vendor": "Urchade / GLiNER (non-AA alternative)",
+    "access": "open_weights",
+    "hf_repo": "urchade/gliner_multi-v2.1",
+    "license": "Apache-2.0",
+    "local_mlx": "no",
+    "api_base_url": null,
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "unknown",
+    "context_tokens": 512,
+    "image_input": false,
+    "aa": {
+      "index": null,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "Non-AA zero-shot NER/span encoder (NOT sequence classifier); 512 tokens; useful only as auxiliary slot extractor for T1 (RAM/latency/language mentions), not for T2-T4 classification; community trilingual kk/ru/en checkpoints exist."
+    },
+    "cost_per_1m_tasks_usd": 0.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Только как вспомогательный NER-экстрактор сущностей (языки, RAM, сроки), не как классификатор всего запроса.",
+      "T2": "Не подходит напрямую (NER-архитектура + лимит 512 токенов).",
+      "T3": "Не подходит (нужна классификация вердикта по длинному OCR + флагам).",
+      "T4": "Не подходит."
+    },
+    "sources": [
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/urchade/gliner_multi-v2.1",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/urchade/gliner_multi-v2.1",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://huggingface.co/urchade/gliner_multi-v2.1",
+        "status": "verified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/urchade/gliner_multi-v2.1",
+        "status": "unverified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://huggingface.co/urchade/gliner_multi-v2.1",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "mmbert-base-finetuned",
+    "vendor": "JHU CLSP (non-AA alternative)",
+    "access": "open_weights",
+    "hf_repo": "jhu-clsp/mmBERT-base",
+    "license": "MIT",
+    "local_mlx": "no",
+    "api_base_url": null,
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "yes",
+    "context_tokens": 8192,
+    "image_input": false,
+    "aa": {
+      "index": null,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "Non-AA fine-tuned encoder (307M params, ModernBERT architecture, MIT, 1,833 languages explicitly incl. ru & kk, 8192 ctx); runs on Apple Silicon via PyTorch MPS/ONNX (<1 GB RAM, ~10-50 ms); requires ~50-100 labeled examples/class + temperature scaling on val split."
+    },
+    "cost_per_1m_tasks_usd": 0.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Лучший лёгкий offline-вариант после дообучения (50-100 примеров/класс, MIT, нативный ru+kk, multi-label sigmoid).",
+      "T2": "Топ-1 локальный классификатор текста PDF (8,192 токенов — влезает вся страница целиком, MIT, нативный ru+kk).",
+      "T3": "Топ-1 локальный для продакшена после сбора 200-300 примеров из .parsebench/runs (8K ctx, <1 GB RAM, не мешает VLM).",
+      "T4": "Отличная калибровка после temperature scaling на отложенном val-сплите (ECE < 0.05) + отказ по порогу/энтропии."
+    },
+    "sources": [
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/jhu-clsp/mmBERT-base",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/jhu-clsp/mmBERT-base",
+        "status": "verified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/jhu-clsp/mmBERT-base",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://huggingface.co/jhu-clsp/mmBERT-base",
+        "status": "verified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://huggingface.co/jhu-clsp/mmBERT-base",
+        "status": "unverified"
+      }
+    ]
+  },
+  {
+    "id": "xlm-roberta-base-finetuned",
+    "vendor": "Meta / FacebookAI (non-AA alternative)",
+    "access": "open_weights",
+    "hf_repo": "FacebookAI/xlm-roberta-base",
+    "license": "MIT",
+    "local_mlx": "no",
+    "api_base_url": null,
+    "openai_compatible": false,
+    "max_options": null,
+    "multi_label": true,
+    "returns_probs": true,
+    "langs_ru_kk": "yes",
+    "context_tokens": 512,
+    "image_input": false,
+    "aa": {
+      "index": null,
+      "wildguard": null,
+      "when2call": null,
+      "omni_acc": null,
+      "non_halluc": null,
+      "calibration_note": "Non-AA classic multilingual encoder (278M params, MIT, 100 languages explicitly incl. ru & kk, 512 ctx); strong baseline for short T1 with SetFit (~16-32 examples/class) or fine-tune (~50-100/class), but 512-token limit hurts T2/T3."
+    },
+    "cost_per_1m_tasks_usd": 0.0,
+    "median_latency_s": null,
+    "fit": {
+      "T1": "Проверенный baseline для коротких ru/kk/en запросов (512 токенов достаточно, MIT, <1 GB RAM).",
+      "T2": "Проигрывает mmBERT-base из-за лимита 512 токенов (обрезка длинных финотчётов).",
+      "T3": "Ограничение 512 токенов не вмещает полную OCR-страницу (2-4K токенов) — нужен head+tail или mmBERT-base.",
+      "T4": "Хорошо калибруется temperature scaling на валидации при достаточном числе примеров."
+    },
+    "sources": [
+      {
+        "field": "hf_repo",
+        "url": "https://huggingface.co/FacebookAI/xlm-roberta-base",
+        "status": "verified"
+      },
+      {
+        "field": "license",
+        "url": "https://huggingface.co/FacebookAI/xlm-roberta-base",
+        "status": "verified"
+      },
+      {
+        "field": "langs_ru_kk",
+        "url": "https://huggingface.co/FacebookAI/xlm-roberta-base",
+        "status": "verified"
+      },
+      {
+        "field": "context_tokens",
+        "url": "https://huggingface.co/FacebookAI/xlm-roberta-base",
+        "status": "verified"
+      },
+      {
+        "field": "median_latency_s",
+        "url": "https://huggingface.co/FacebookAI/xlm-roberta-base",
+        "status": "unverified"
+      }
+    ]
+  }
+]

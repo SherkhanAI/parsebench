@@ -1,0 +1,48 @@
+{"id": "probe_000", "query_lang": "ru", "query": "Сначала хотел через облако, но безопасники запретили. Нужно разобрать сканы приказов.", "gold": {"languages": ["ru"], "docs": "scanned", "priority": "balanced", "where": "local"}}
+{"id": "probe_001", "query_lang": "ru", "query": "А облачный вариант вообще поддерживается? Документы — обычные служебки.", "gold": {"languages": ["ru"], "docs": "general", "priority": "balanced", "where": "any"}}
+{"id": "probe_002", "query_lang": "ru", "query": "Сканы очень плохого качества, бледные, но мне не к спеху.", "gold": {"languages": ["ru"], "docs": "scanned", "priority": "balanced", "where": "any"}}
+{"id": "probe_003", "query_lang": "ru", "query": "Нам не запрещено отправлять во внешние сервисы, так что можно и API. Счета-фактуры в PDF.", "gold": {"languages": ["ru"], "docs": "financial", "priority": "balanced", "where": "cloud"}}
+{"id": "probe_004", "query_lang": "ru", "query": "отчёты по МСФО, каждая цифра на счету, ошибка недопустима", "gold": {"languages": ["ru"], "docs": "financial", "priority": "accuracy", "where": "any"}}
+{"id": "probe_005", "query_lang": "ru", "query": "Компьютер еле дышит, хочется чтобы не тормозило. Просто тексты писем.", "gold": {"languages": ["ru"], "docs": "general", "priority": "fast", "where": "any"}}
+{"id": "probe_006", "query_lang": "ru", "query": "Нужно оцифровать акты на казахском и английском, сеть отключена физически.", "gold": {"languages": ["kk", "en"], "docs": "financial", "priority": "balanced", "where": "local"}}
+{"id": "probe_007", "query_lang": "ru", "query": "Объём огромный, сроки горят — максимальная скорость. Договоры поставки.", "gold": {"languages": ["ru"], "docs": "general", "priority": "fast", "where": "any"}}
+{"id": "probe_008", "query_lang": "ru", "query": "Хочу понять, какой OCR взять для протоколов собраний. Особых требований нет.", "gold": {"languages": ["ru"], "docs": "general", "priority": "balanced", "where": "any"}}
+{"id": "probe_009", "query_lang": "ru", "query": "Фотографии ценников с витрины, можно гонять через любой внешний сервис", "gold": {"languages": ["ru"], "docs": "scanned", "priority": "balanced", "where": "cloud"}}
+{"id": "probe_010", "query_lang": "ru", "query": "Данные медицинские, наружу ни байта. Выписки из истории болезни в PDF.", "gold": {"languages": ["ru"], "docs": "general", "priority": "balanced", "where": "local"}}
+{"id": "probe_011", "query_lang": "ru", "query": "Мне без разницы, локально или в облаке, главное поточнее распознать таблицы в отчётах", "gold": {"languages": ["ru"], "docs": "financial", "priority": "accuracy", "where": "any"}}
+{"id": "probe_012", "query_lang": "ru", "query": "Кассовые чеки, сфотканные на старый андроид", "gold": {"languages": ["ru"], "docs": "scanned", "priority": "balanced", "where": "any"}}
+{"id": "probe_013", "query_lang": "ru", "query": "Английские научные статьи, PDF с текстовым слоем", "gold": {"languages": ["en"], "docs": "general", "priority": "balanced", "where": "any"}}
+{"id": "probe_014", "query_lang": "ru", "query": "Банковские выписки, качество распознавания вторично, лишь бы быстро, данные не покидают контур", "gold": {"languages": ["ru"], "docs": "financial", "priority": "fast", "where": "local"}}
+{"id": "probe_015", "query_lang": "ru", "query": "нужен ocr для резюме кандидатов", "gold": {"languages": ["ru"], "docs": "general", "priority": "balanced", "where": "any"}}
+{"id": "probe_016", "query_lang": "kk", "query": "Ішкі құжаттар, сыртқы сервистерге жіберуге рұқсат жоқ", "gold": {"languages": ["kk"], "docs": "general", "priority": "balanced", "where": "local"}}
+{"id": "probe_017", "query_lang": "kk", "query": "Бұлтты API қолдануға болады ма? Құжаттар — қарапайым хаттар.", "gold": {"languages": ["kk"], "docs": "general", "priority": "balanced", "where": "any"}}
+{"id": "probe_018", "query_lang": "kk", "query": "Телефонмен түсірілген түбіртектер, тез өңдеу керек", "gold": {"languages": ["kk"], "docs": "scanned", "priority": "fast", "where": "any"}}
+{"id": "probe_019", "query_lang": "kk", "query": "Қаржылық есептілік, сандар дәл болуы шарт", "gold": {"languages": ["kk"], "docs": "financial", "priority": "accuracy", "where": "any"}}
+{"id": "probe_020", "query_lang": "kk", "query": "Ағылшын тіліндегі келісімшарттар, бұлтқа жіберуге болады", "gold": {"languages": ["en"], "docs": "general", "priority": "balanced", "where": "cloud"}}
+{"id": "probe_021", "query_lang": "kk", "query": "Мұрағаттағы ескі газеттердің сканы", "gold": {"languages": ["kk"], "docs": "scanned", "priority": "balanced", "where": "any"}}
+{"id": "probe_022", "query_lang": "kk", "query": "Компьютер әлсіз, баяу жұмыс істемесін, жай мәтіндер", "gold": {"languages": ["kk"], "docs": "general", "priority": "fast", "where": "any"}}
+{"id": "probe_023", "query_lang": "kk", "query": "Шот-фактуралар орыс және қазақ тілдерінде, интернетсіз", "gold": {"languages": ["ru", "kk"], "docs": "financial", "priority": "balanced", "where": "local"}}
+{"id": "probe_024", "query_lang": "kk", "query": "Ерекше талап жоқ, түйіндемелерді тану керек", "gold": {"languages": ["kk"], "docs": "general", "priority": "balanced", "where": "any"}}
+{"id": "probe_025", "query_lang": "kk", "query": "Сапасы нашар сканерленген бұйрықтар, бірақ асығыс емес", "gold": {"languages": ["kk"], "docs": "scanned", "priority": "balanced", "where": "any"}}
+{"id": "probe_026", "query_lang": "kk", "query": "Медициналық деректер, ешқайда жібермеу керек, дәлдік маңызды", "gold": {"languages": ["kk"], "docs": "general", "priority": "accuracy", "where": "local"}}
+{"id": "probe_027", "query_lang": "kk", "query": "Банк үзінділері, бұлт та, жергілікті де болады", "gold": {"languages": ["kk"], "docs": "financial", "priority": "balanced", "where": "any"}}
+{"id": "probe_028", "query_lang": "en", "query": "We were told cloud is off the table. Scanned purchase orders.", "gold": {"languages": ["en"], "docs": "scanned", "priority": "balanced", "where": "local"}}
+{"id": "probe_029", "query_lang": "en", "query": "Is there a hosted API option? Mostly memos and letters.", "gold": {"languages": ["en"], "docs": "general", "priority": "balanced", "where": "any"}}
+{"id": "probe_030", "query_lang": "en", "query": "Quarterly financial statements, numbers must be exact, cloud processing approved", "gold": {"languages": ["en"], "docs": "financial", "priority": "accuracy", "where": "cloud"}}
+{"id": "probe_031", "query_lang": "en", "query": "Low-end laptop, please keep it light and quick; plain contracts", "gold": {"languages": ["en"], "docs": "general", "priority": "fast", "where": "any"}}
+{"id": "probe_032", "query_lang": "en", "query": "Faded photocopies of court records, no rush", "gold": {"languages": ["en"], "docs": "scanned", "priority": "balanced", "where": "any"}}
+{"id": "probe_033", "query_lang": "en", "query": "Russian and Kazakh invoices, air-gapped network", "gold": {"languages": ["ru", "kk"], "docs": "financial", "priority": "balanced", "where": "local"}}
+{"id": "probe_034", "query_lang": "en", "query": "receipts photographed by couriers, send them wherever, need throughput", "gold": {"languages": ["en"], "docs": "scanned", "priority": "fast", "where": "cloud"}}
+{"id": "probe_035", "query_lang": "en", "query": "Need OCR for HR resumes, nothing special", "gold": {"languages": ["en"], "docs": "general", "priority": "balanced", "where": "any"}}
+{"id": "probe_036", "query_lang": "en", "query": "Medical discharge summaries, data must never leave our servers", "gold": {"languages": ["en"], "docs": "general", "priority": "balanced", "where": "local"}}
+{"id": "probe_037", "query_lang": "en", "query": "Bank statements, I don't mind local or cloud, accuracy first", "gold": {"languages": ["en"], "docs": "financial", "priority": "accuracy", "where": "any"}}
+{"id": "probe_038", "query_lang": "mix", "query": "skany prikazov na russkom, tolko lokalno", "gold": {"languages": ["ru"], "docs": "scanned", "priority": "balanced", "where": "local"}}
+{"id": "probe_039", "query_lang": "mix", "query": "invoices на казахском, cloud можно, fast", "gold": {"languages": ["kk"], "docs": "financial", "priority": "fast", "where": "cloud"}}
+{"id": "probe_040", "query_lang": "mix", "query": "fotki chekov s telefona, bez interneta", "gold": {"languages": ["ru"], "docs": "scanned", "priority": "balanced", "where": "local"}}
+{"id": "probe_041", "query_lang": "mix", "query": "Есептер kazakh + russian, точность важнее всего", "gold": {"languages": ["kk", "ru"], "docs": "financial", "priority": "accuracy", "where": "any"}}
+{"id": "probe_042", "query_lang": "ru", "query": "PDF-ки с договорами, облако ок? или лучше локально? не знаю", "gold": {"languages": ["ru"], "docs": "general", "priority": "balanced", "where": "any"}}
+{"id": "probe_043", "query_lang": "ru", "query": "сканы, сканы, сканы — тысячи в день, быстрее!", "gold": {"languages": ["ru"], "docs": "scanned", "priority": "fast", "where": "any"}}
+{"id": "probe_044", "query_lang": "mix", "query": "Түбіртектер фото, cloud ok", "gold": {"languages": ["kk"], "docs": "scanned", "priority": "balanced", "where": "cloud"}}
+{"id": "probe_045", "query_lang": "ru", "query": "нужно распознать документы", "gold": {"languages": ["ru"], "docs": "general", "priority": "balanced", "where": "any"}}
+{"id": "probe_046", "query_lang": "ru", "query": "локально нельзя — нет мощностей, поэтому только облако. Отчёты с таблицами.", "gold": {"languages": ["ru"], "docs": "financial", "priority": "balanced", "where": "cloud"}}
+{"id": "probe_047", "query_lang": "ru", "query": "не надо облака, но и точность не критична, главное быстро; сканы накладных", "gold": {"languages": ["ru"], "docs": "scanned", "priority": "fast", "where": "local"}}

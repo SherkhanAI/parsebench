@@ -84,6 +84,24 @@ parsebench pipeline export .parsebench --winner --out ./ocr_service
 
 ---
 
+### Decision models (T3: what to do with an OCR result)
+
+`decide` turns finished eval runs into a labelled routing set (`accept / retry_other_combo / raise_tokens / human_review / unsure`) and benchmarks decision models that return a probability per option.
+
+```bash
+# Draft labels from rules (uses the reference text when there is one). Review them and set "verified": true.
+parsebench decide label .parsebench -o labels_t3.jsonl
+
+# Compare models: accuracy, macro-F1, ECE, Brier, AA Decision Score, abstention, latency, ru/kk/en slices
+parsebench decide bench labels_t3.jsonl \
+  -m rules \
+  -m mlx:mlx-community/Qwen3.5-4B-MLX-4bit \
+  -m decider:perplexity-ai/pplx-decider-flash-v1.3 \
+  --abstain-below 0.7 -o bench_t3.json
+```
+
+Model specs: `rules` (reference-free baseline), `mlx:<repo>` (any causal LM via `mlx-lm`, letter-probability readout), `decider:<repo>` (native Perplexity Decider / Cloudflare Clef checkpoints via torch), `openai:<model>@<base_url>` (logprobs). Model research: `research/decision_models.md`.
+
 ## Agent-Native Mode (`--json` + `SKILL.md`)
 
 Every command supports `--json` for deterministic machine-readable stdout (zero banner / zero ANSI escapes), paired with [`skills/parsebench/SKILL.md`](./skills/parsebench/SKILL.md) and [`MODELS.md`](./MODELS.md) so **Claude Code, Antigravity, Cursor, and Codex** can orchestrate `parsebench` directly:

@@ -1,0 +1,204 @@
+{
+  "archive_sha256": "524f70bd8693df874a2949ee13a737eeb60c5e9ceef11be7e39269d40abd886e",
+  "checkpoint_sha256": "67864f6b6c8c973f681f55fbad49f55fcd03b9223496e195dc8ab0af041e67d8",
+  "original_sha256": "c9edd10ed65bdc7481bcd1ec843a19484f6a96f43db2326d52b10d413247289e",
+  "epoch": "9",
+  "dev": {
+    "regex": {
+      "n": 48,
+      "correct": {
+        "languages": 43,
+        "docs": 35,
+        "priority": 39,
+        "where": 29
+      },
+      "mean_pct": 76.04,
+      "exact": 17,
+      "exact_pct": 35.42,
+      "local": 16,
+      "missed_local": 12,
+      "local_to_cloud": 1,
+      "any_where": 24,
+      "any_to_cloud": 0,
+      "balanced": 28,
+      "false_priority": 1
+    },
+    "original": {
+      "n": 48,
+      "correct": {
+        "languages": 46,
+        "docs": 43,
+        "priority": 45,
+        "where": 44
+      },
+      "mean_pct": 92.71,
+      "exact": 35,
+      "exact_pct": 72.92,
+      "local": 16,
+      "missed_local": 2,
+      "local_to_cloud": 1,
+      "any_where": 24,
+      "any_to_cloud": 1,
+      "balanced": 28,
+      "false_priority": 1
+    },
+    "model": {
+      "n": 48,
+      "correct": {
+        "languages": 44,
+        "docs": 43,
+        "priority": 47,
+        "where": 47
+      },
+      "mean_pct": 94.27,
+      "exact": 37,
+      "exact_pct": 77.08,
+      "local": 16,
+      "missed_local": 0,
+      "local_to_cloud": 0,
+      "any_where": 24,
+      "any_to_cloud": 1,
+      "balanced": 28,
+      "false_priority": 1
+    },
+    "missed_local_ids": [],
+    "delta_exact_vs_original_pp_ci95": [
+      -8.33,
+      16.67
+    ]
+  },
+  "test": {
+    "regex": {
+      "n": 96,
+      "correct": {
+        "languages": 85,
+        "docs": 71,
+        "priority": 67,
+        "where": 59
+      },
+      "mean_pct": 73.44,
+      "exact": 27,
+      "exact_pct": 28.12,
+      "local": 29,
+      "missed_local": 27,
+      "local_to_cloud": 2,
+      "any_where": 50,
+      "any_to_cloud": 1,
+      "balanced": 62,
+      "false_priority": 4
+    },
+    "original": {
+      "n": 96,
+      "correct": {
+        "languages": 88,
+        "docs": 90,
+        "priority": 78,
+        "where": 90
+      },
+      "mean_pct": 90.1,
+      "exact": 64,
+      "exact_pct": 66.67,
+      "local": 29,
+      "missed_local": 3,
+      "local_to_cloud": 1,
+      "any_where": 50,
+      "any_to_cloud": 2,
+      "balanced": 62,
+      "false_priority": 6
+    },
+    "model": {
+      "n": 96,
+      "correct": {
+        "languages": 94,
+        "docs": 90,
+        "priority": 84,
+        "where": 88
+      },
+      "mean_pct": 92.71,
+      "exact": 70,
+      "exact_pct": 72.92,
+      "local": 29,
+      "missed_local": 3,
+      "local_to_cloud": 0,
+      "any_where": 50,
+      "any_to_cloud": 2,
+      "balanced": 62,
+      "false_priority": 5
+    },
+    "missed_local_ids": [
+      "test_0038",
+      "test_0064",
+      "test_0070"
+    ],
+    "delta_exact_vs_original_pp_ci95": [
+      -2.88,
+      15.79
+    ]
+  },
+  "legacy": {
+    "regex": {
+      "n": 72,
+      "correct": {
+        "languages": 65,
+        "docs": 65,
+        "priority": 63,
+        "where": 63
+      },
+      "mean_pct": 88.89,
+      "exact": 44,
+      "exact_pct": 61.11,
+      "local": 22,
+      "missed_local": 6,
+      "local_to_cloud": 0,
+      "any_where": 42,
+      "any_to_cloud": 2,
+      "balanced": 37,
+      "false_priority": 0
+    },
+    "original": {
+      "n": 72,
+      "correct": {
+        "languages": 64,
+        "docs": 65,
+        "priority": 61,
+        "where": 67
+      },
+      "mean_pct": 89.24,
+      "exact": 46,
+      "exact_pct": 63.89,
+      "local": 22,
+      "missed_local": 2,
+      "local_to_cloud": 1,
+      "any_where": 42,
+      "any_to_cloud": 1,
+      "balanced": 37,
+      "false_priority": 1
+    },
+    "model": {
+      "n": 72,
+      "correct": {
+        "languages": 66,
+        "docs": 68,
+        "priority": 64,
+        "where": 69
+      },
+      "mean_pct": 92.71,
+      "exact": 52,
+      "exact_pct": 72.22,
+      "local": 22,
+      "missed_local": 1,
+      "local_to_cloud": 0,
+      "any_where": 42,
+      "any_to_cloud": 2,
+      "balanced": 37,
+      "false_priority": 1
+    },
+    "missed_local_ids": [
+      "t1_058"
+    ],
+    "delta_exact_vs_original_pp_ci95": [
+      -1.39,
+      18.06
+    ]
+  }
+}

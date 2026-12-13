@@ -1,0 +1,21 @@
+device cuda Tesla T4
+trainable 5166544
+encoded 32 / 1917
+encoded 352 / 1917
+encoded 672 / 1917
+encoded 992 / 1917
+encoded 1312 / 1917
+encoded 1632 / 1917
+encoded 32 / 48
+epoch=1 train=2.7338 dev=1.6028 exact=22/48 time=50.5s
+epoch=2 train=1.0786 dev=1.2561 exact=30/48 time=51.7s
+epoch=3 train=0.5407 dev=1.0949 exact=31/48 time=53.0s
+epoch=4 train=0.2962 dev=0.9505 exact=33/48 time=54.2s
+epoch=5 train=0.1882 dev=0.9393 exact=36/48 time=55.5s
+epoch=6 train=0.1205 dev=1.0787 exact=32/48 time=56.7s
+epoch=7 train=0.0928 dev=0.9814 exact=34/48 time=57.9s
+epoch=8 train=0.0682 dev=0.9310 exact=36/48 time=59.1s
+epoch=9 train=0.0411 dev=0.7829 exact=37/48 time=60.4s
+epoch=10 train=0.0374 dev=0.9548 exact=37/48 time=61.7s
+epoch=11 train=0.0341 dev=0.8013 exact=39/48 time=62.9s
+epoch=12 train=0.0550 dev=0.9754 exact=34/48 time=64.1s

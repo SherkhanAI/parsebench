@@ -8,3 +8,6 @@ build/
 .DS_Store
 *.tmp
 examples/
+# T1: большие веса учителя (20 MB) не храним в git; ученик лежит в src/parsebench/data
+research/t1/**/*.safetensors
+research/t1/distill/logits.json

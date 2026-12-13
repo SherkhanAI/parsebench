@@ -1,0 +1,177 @@
+{
+  "device": "cpu",
+  "torch": "2.15.0",
+  "teacher_sha256": "67864f6b6c8c973f681f55fbad49f55fcd03b9223496e195dc8ab0af041e67d8",
+  "train_sha256": "3e4a9dc8acf7b0bb8ebbeb6043d61d2726e82f99b308af9b3794fc5b65cd8bac",
+  "features": 11304,
+  "seed": 407,
+  "fragments": 2006,
+  "temperature": 2.0,
+  "control": {
+    "history": [
+      {
+        "epoch": 1,
+        "dev_loss": 1.7474466562271118,
+        "exact": 29
+      },
+      {
+        "epoch": 2,
+        "dev_loss": 1.537327766418457,
+        "exact": 30
+      },
+      {
+        "epoch": 3,
+        "dev_loss": 1.6060150861740112,
+        "exact": 31
+      },
+      {
+        "epoch": 4,
+        "dev_loss": 1.7036539316177368,
+        "exact": 30
+      },
+      {
+        "epoch": 5,
+        "dev_loss": 1.7858705520629883,
+        "exact": 29
+      },
+      {
+        "epoch": 6,
+        "dev_loss": 1.844652771949768,
+        "exact": 30
+      },
+      {
+        "epoch": 7,
+        "dev_loss": 1.906312108039856,
+        "exact": 30
+      }
+    ],
+    "best_epoch": 2,
+    "int8_dev_exact": 30,
+    "bytes": 369470,
+    "sha256": "594133d014ce807649899de555cb24aca98636e3c6245e02a0b092a4d5c47ea8"
+  },
+  "hard_teacher": {
+    "history": [
+      {
+        "epoch": 1,
+        "dev_loss": 1.6792575120925903,
+        "exact": 28
+      },
+      {
+        "epoch": 2,
+        "dev_loss": 1.6336482763290405,
+        "exact": 31
+      },
+      {
+        "epoch": 3,
+        "dev_loss": 2.0287294387817383,
+        "exact": 29
+      },
+      {
+        "epoch": 4,
+        "dev_loss": 2.3464462757110596,
+        "exact": 26
+      },
+      {
+        "epoch": 5,
+        "dev_loss": 2.59283709526062,
+        "exact": 25
+      },
+      {
+        "epoch": 6,
+        "dev_loss": 2.7576096057891846,
+        "exact": 25
+      },
+      {
+        "epoch": 7,
+        "dev_loss": 2.933727264404297,
+        "exact": 22
+      }
+    ],
+    "best_epoch": 2,
+    "int8_dev_exact": 31,
+    "bytes": 369468,
+    "sha256": "d9488ab587c4b7af0c571c6a4b43e299e856192b7676942a492c7e5f875c00ee"
+  },
+  "student": {
+    "history": [
+      {
+        "epoch": 1,
+        "dev_loss": 1.6846462488174438,
+        "exact": 29
+      },
+      {
+        "epoch": 2,
+        "dev_loss": 1.6201010942459106,
+        "exact": 30
+      },
+      {
+        "epoch": 3,
+        "dev_loss": 1.9427450895309448,
+        "exact": 28
+      },
+      {
+        "epoch": 4,
+        "dev_loss": 2.1911308765411377,
+        "exact": 25
+      },
+      {
+        "epoch": 5,
+        "dev_loss": 2.3921196460723877,
+        "exact": 24
+      },
+      {
+        "epoch": 6,
+        "dev_loss": 2.496640920639038,
+        "exact": 25
+      },
+      {
+        "epoch": 7,
+        "dev_loss": 2.605834722518921,
+        "exact": 24
+      }
+    ],
+    "best_epoch": 2,
+    "int8_dev_exact": 30,
+    "bytes": 369468,
+    "sha256": "afa99b3ef5f3adfa0b4299fd09d82c4d39b39a5a24b68bf019961fe2214c2edd"
+  },
+  "extra": {
+    "history": [
+      {
+        "epoch": 1,
+        "dev_loss": 1.5409125089645386,
+        "exact": 31
+      },
+      {
+        "epoch": 2,
+        "dev_loss": 2.0218770503997803,
+        "exact": 30
+      },
+      {
+        "epoch": 3,
+        "dev_loss": 2.22385573387146,
+        "exact": 27
+      },
+      {
+        "epoch": 4,
+        "dev_loss": 2.3412578105926514,
+        "exact": 26
+      },
+      {
+        "epoch": 5,
+        "dev_loss": 2.474262237548828,
+        "exact": 25
+      },
+      {
+        "epoch": 6,
+        "dev_loss": 2.6116368770599365,
+        "exact": 26
+      }
+    ],
+    "best_epoch": 1,
+    "int8_dev_exact": 31,
+    "bytes": 369462,
+    "sha256": "8b711cbaa22b00f98f707ff6d6fb412c6d1f3f87524d5d08f42b8829c5720439"
+  }
+}
