@@ -10,6 +10,7 @@ from typing import Any
 import questionary
 from questionary import Choice, Style
 
+from parsebench.docinput import DocInputError, check_input, describe, is_work_dir, normalize_path
 from parsebench.hardware import HardwareProfile
 from parsebench.presets import BUILTIN_PRESETS, GENERAL_PROMPT
 from parsebench.recommender import RecommendationPlan, recommend_configuration, save_plan_to_yaml
@@ -32,7 +33,7 @@ from parsebench.ui import (
 )
 from parsebench.workflows import BUILTIN_WORKFLOWS
 
-DOC_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
+DOC_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".heic", ".heif"}
 
 WIZARD_STYLE = Style([
     ("qmark", f"fg:{ORANGE} bold"),
@@ -85,11 +86,29 @@ def discover_documents(cwd: Path, max_depth: int = 3, limit: int = 18) -> list[P
                 found.append(p)
                 if len(found) >= limit:
                     return
-            elif p.is_dir() and depth < max_depth:
+            elif p.is_dir() and depth < max_depth and not is_work_dir(p):
                 walk(p, depth + 1)
 
     walk(cwd, 0)
-    return found
+    # Сначала свежие: обычно человек только что положил документ рядом
+    return sorted(found, key=lambda p: -p.stat().st_mtime)
+
+
+def discover_folders(cwd: Path, limit: int = 4) -> list[Path]:
+    """Подпапки первого уровня, в которых есть документы: их можно оценить целиком."""
+    out: list[Path] = []
+    try:
+        dirs = sorted((p for p in cwd.iterdir() if p.is_dir()), key=lambda p: -p.stat().st_mtime)
+    except PermissionError:
+        return out
+    for d in dirs:
+        if d.name.startswith(".") or d.name in {"node_modules", "__pycache__", "venv"} or is_work_dir(d):
+            continue
+        if any(f.suffix.lower() in DOC_EXTS for f in d.iterdir() if f.is_file()):
+            out.append(d)
+            if len(out) >= limit:
+                break
+    return out
 
 
 def pick_via_macos_finder() -> Path | None:
@@ -127,9 +146,7 @@ def browse_directory_interactive(start_dir: Path) -> Path | None:
             if p.is_dir():
                 choices.append(Choice(title=f"[папка]  {p.name}/", value=("DIR", p)))
             elif p.suffix.lower() in DOC_EXTS:
-                size_mb = p.stat().st_size / (1024 * 1024)
-                sz = f"{size_mb:.1f} MB" if size_mb >= 0.1 else f"{p.stat().st_size // 1024} KB"
-                choices.append(Choice(title=f"[файл]   {p.name}  ({sz})", value=("FILE", p)))
+                choices.append(Choice(title=f"[файл]   {p.name}  ({describe(p)})", value=("FILE", p)))
 
         choices.append(Choice(title="Отмена", value=("CANCEL", None)))
         picked = q.select(
@@ -147,6 +164,11 @@ def browse_directory_interactive(start_dir: Path) -> Path | None:
         cur = val
 
 
+def _short(name: str, width: int = 34) -> str:
+    """Длинные имена сокращаем посередине, чтобы строка выбора помещалась в 80 колонок."""
+    return name if len(name) <= width else name[: width // 2 - 1] + "…" + name[-(width // 2):]
+
+
 def pick_document_interactive(cwd: Path | None = None) -> Path | None:
     """Выбрать PDF, картинку или папку без ручного ввода пути."""
     base = (cwd or Path.cwd()).resolve()
@@ -157,16 +179,19 @@ def pick_document_interactive(cwd: Path | None = None) -> Path | None:
         choices.append(Choice(title="[Finder]  Выбрать PDF или картинку через macOS Finder...", value=("FINDER", None)))
     choices.append(Choice(title="[Папки]   Открыть браузер папок стрелками...", value=("BROWSE", base)))
 
+    folders = discover_folders(base)
     if nearby:
-        choices.append(q.Separator(f"--- Найдено документов рядом: {len(nearby)} ---"))
+        choices.append(q.Separator(f"--- Документы рядом (сначала свежие): {len(nearby)} ---"))
         for p in nearby:
             try:
                 rel = p.relative_to(base)
             except ValueError:
                 rel = p
-            size_mb = p.stat().st_size / (1024 * 1024)
-            sz = f"{size_mb:.1f} MB" if size_mb >= 0.1 else f"{p.stat().st_size // 1024} KB"
-            choices.append(Choice(title=f"{rel}  ({sz})", value=("PATH", p)))
+            choices.append(Choice(title=f"{_short(str(rel))}  {describe(p)}", value=("PATH", p)))
+    if folders:
+        choices.append(q.Separator("--- Целая папка ---"))
+        for d in folders:
+            choices.append(Choice(title=f"{_short(d.name)}/  {describe(d)}", value=("PATH", d)))
 
     choices.append(q.Separator("--- Другое ---"))
     choices.append(Choice(title="[Ввести]  Вставить путь вручную (с автодополнением)", value=("MANUAL", None)))
@@ -192,8 +217,15 @@ def pick_document_interactive(cwd: Path | None = None) -> Path | None:
     if kind == "BROWSE":
         return browse_directory_interactive(base)
     if kind == "MANUAL":
-        raw = q.path("Путь к PDF / картинке / папке:", style=WIZARD_STYLE).ask()
-        return Path(raw).expanduser().resolve() if raw else None
+        while True:
+            raw = q.path("Путь к PDF / картинке / папке (можно перетащить файл в окно терминала):", style=WIZARD_STYLE).ask()
+            if not raw:
+                return None
+            try:
+                return check_input(normalize_path(raw)).resolve()
+            except DocInputError as e:
+                gap()
+                out(f"[{STONE}]{e}. {e.hint or ''}[/]")
     return None
 
 

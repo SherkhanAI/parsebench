@@ -438,6 +438,18 @@ def _flags_short(flags: list[str]) -> str:
     return f"[{CORAL}]{flags[0]}{extra}[/]"
 
 
+def reference_summary(work_dir: Path) -> dict[str, Any]:
+    """Сколько отобранных страниц имеют эталон (текстовый слой PDF или файл .txt рядом)."""
+    import json
+
+    try:
+        pages = json.loads((Path(work_dir) / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"pages": 0, "with_reference": 0, "missing": []}
+    missing = [f"{p['source_file']} стр. {p['page_number']}" for p in pages if not p.get("gt_text")]
+    return {"pages": len(pages), "with_reference": len(pages) - len(missing), "missing": missing}
+
+
 def render_leaderboard(rows: list[dict[str, Any]], work_dir: Path) -> None:
     # «Широкий» режим добавляет колонки Пайп, RAM и полосу балла: ему нужно ~130 колонок
     wide = console.width >= 130
@@ -486,13 +498,32 @@ def render_leaderboard(rows: list[dict[str, Any]], work_dir: Path) -> None:
         metrics.append(f"{w['avg_time_s']:.1f} с/стр")
         if w["peak_ram_gb"] is not None:
             metrics.append(f"{w['peak_ram_gb']:.1f} GB RAM")
-        body = kv_grid([
+        ref = reference_summary(work_dir)
+        kv = [
             ("Модель", f"[bold {CREAM}]{w['label']}[/] [{STONE}]({w['combo_id']})[/]"),
             ("Итог", f"[{AMBER}]{' · '.join(metrics)}[/]"),
-        ])
-        print_panel(body, title="Победитель", border=MINT)
+        ]
+        if ref["pages"] and ref["with_reference"] == 0:
+            kv.append(("Внимание", f"[{CORAL}]эталона нет ни на одной странице: точность не измерена, "
+                                   f"выбор только по здоровью вывода (петли, мусор, чужие алфавиты)[/]"))
+        elif ref["with_reference"] < ref["pages"]:
+            kv.append(("Эталон", f"[{STONE}]балл посчитан по {ref['with_reference']} из {ref['pages']} стр.; "
+                                 f"остальные — только здоровье вывода[/]"))
+        no_ref = ref["pages"] and ref["with_reference"] == 0
+        print_panel(kv_grid(kv), title="Лучший по здоровью вывода" if no_ref else "Победитель", border=AMBER if no_ref else MINT)
+        if ref["missing"]:
+            gap()
+            command_hint("Чтобы измерить точность, положите рядом правильный текст страницы:",
+                         _reference_example(ref["missing"][0]))
         gap()
         command_hint("Экспорт кода победителя:", f"parsebench pipeline export {short_path(work_dir)} --winner --out ./ocr_service")
+
+
+def _reference_example(page: str) -> str:
+    name, _, num = page.rpartition(" стр. ")
+    stem, dot, ext = name.rpartition(".")
+    stem = stem if dot else name
+    return f"{stem}.txt  (для «{name}»)" if ext.lower() != "pdf" else f"{stem}.p{num}.txt  (для «{name}», стр. {num})"
 
 
 def render_export_panel(spec_label: str, spec_id: str, files: list[Path], out_dir: Path) -> None:

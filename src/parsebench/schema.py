@@ -42,6 +42,7 @@ class PageMeta(BaseModel):
     complexity_score: float = 0.0
     dark_pixel_ratio: float = 0.0
     gt_text: str | None = None
+    gt_source: Literal["pdf-text", "reference-file"] | None = None
     gt_chars: int = 0
     gt_numbers: int = 0
     detected_scripts: dict[str, int] = Field(default_factory=dict)

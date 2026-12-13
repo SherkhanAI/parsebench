@@ -22,6 +22,7 @@ from parsebench.recommender import recommend_configuration, save_plan_to_yaml
 from parsebench.sampler import inspect_documents
 from parsebench.schema import ComboSpec, PageMeta, RunRecord
 from parsebench.ui import (
+    reference_summary,
     AMBER,
     BORDER,
     CORAL,
@@ -142,8 +143,13 @@ def _avg(vals: list[float | None]) -> float | None:
 
 def _resolve_doc_path(path: Path | None, as_json: bool) -> Path:
     """Использовать переданный путь или открыть выбор через Finder/стрелки."""
+    from parsebench.docinput import DocInputError, check_input, normalize_path
+
     if path is not None:
-        return path
+        try:
+            return check_input(normalize_path(path))
+        except DocInputError as e:
+            fail(str(e), e.hint, as_json=as_json)
     if as_json or not sys.stdin.isatty():
         fail("Не указан документ.", "Передайте путь к PDF, картинке или папке: parsebench eval run ./docs", as_json=as_json)
     from parsebench.wizard import pick_document_interactive
@@ -152,6 +158,20 @@ def _resolve_doc_path(path: Path | None, as_json: bool) -> Path:
     if picked is None:
         raise typer.Exit(0)
     return picked
+
+
+def _inspect_or_fail(doc_path: Path, out: Path, sample: int, dpi: int, explicit: list[int] | None, as_json: bool) -> list[PageMeta]:
+    """Отбор страниц с понятной ошибкой вместо traceback (битый PDF, не картинка и т.п.)."""
+    from parsebench.docinput import DocInputError
+
+    try:
+        return inspect_documents(doc_path, out, sample_pages=sample, dpi=dpi, explicit_pages=explicit)
+    except DocInputError as e:
+        fail(str(e), e.hint, as_json=as_json)
+    except Exception as e:  # pypdfium2 / PIL: повреждённый или зашифрованный файл
+        fail(f"Не удалось открыть документ: {type(e).__name__}: {e}",
+             "Файл повреждён, защищён паролем или это не PDF/картинка. Попробуйте пересохранить его.", as_json=as_json)
+    raise AssertionError("unreachable")
 
 
 def _summarize_runs(
@@ -416,7 +436,7 @@ def dataset_inspect(
     """Проанализировать документы и отобрать самые сложные страницы."""
     doc_path = _resolve_doc_path(path, as_json=as_json)
     explicit = [int(x.strip()) for x in pages.split(",") if x.strip()] if pages else None
-    manifest = inspect_documents(doc_path, out, sample_pages=sample, dpi=dpi, explicit_pages=explicit)
+    manifest = _inspect_or_fail(doc_path, out, sample, dpi, explicit, as_json)
     if as_json:
         _emit_json({
             "work_dir": str(out.resolve()),
@@ -476,7 +496,7 @@ def eval_run(
     if force or not manifest_file.exists() or not same_source:
         if not as_json:
             step_header(1, 3, f"Отбор до {n_sample} самых сложных страниц из {doc_path.name}")
-        manifest = inspect_documents(doc_path, out, sample_pages=n_sample, dpi=dpi, explicit_pages=explicit)
+        manifest = _inspect_or_fail(doc_path, out, n_sample, dpi, explicit, as_json)
         source_meta_file.write_text(json.dumps(desired_meta, ensure_ascii=False, indent=2), encoding="utf-8")
     else:
         manifest = [PageMeta.model_validate(m) for m in json.loads(manifest_file.read_text(encoding="utf-8"))]
@@ -544,6 +564,7 @@ def eval_run(
             "work_dir": str(out.resolve()),
             "report_html": str(html_path.resolve()),
             "winner": rows[0] if rows else None,
+            "reference": reference_summary(out),
             "leaderboard": rows,
         })
         return

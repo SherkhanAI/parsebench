@@ -9,9 +9,11 @@ from pathlib import Path
 import pypdfium2 as pdfium
 from PIL import Image
 
+from parsebench.docinput import CONVERTIBLE_EXTS, convert_heic, find_reference, list_documents, page_slug
 from parsebench.metrics import extract_numbers
 from parsebench.schema import PageMeta
 
+BLANK_DARK = 0.002  # доля тёмных пикселей, ниже которой страница считается пустой
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
 KK_CHARS = set("әғқңөұүһіӘҒҚҢӨҰҮҺІ")
 CYR_RE = re.compile(r"[А-Яа-яЁё]")
@@ -109,23 +111,17 @@ def inspect_documents(
     pages_dir = out_dir / "pages"
     pages_dir.mkdir(parents=True, exist_ok=True)
 
-    files: list[Path] = []
-    if input_path.is_file():
-        files = [input_path]
-    elif input_path.is_dir():
-        for p in sorted(input_path.iterdir()):
-            if p.suffix.lower() == ".pdf" or p.suffix.lower() in IMAGE_EXTS:
-                files.append(p)
-    else:
-        raise FileNotFoundError(f"Input path does not exist: {input_path}")
-
-    if not files:
-        raise ValueError(f"No PDF or image files found in {input_path}")
+    files = list_documents(input_path)
 
     candidates: list[tuple[float, dict]] = []
 
-    for f in files:
-        stem = re.sub(r"[^a-zA-Z0-9_-]+", "_", f.stem).strip("_").lower()[:28]
+    used_stems: set[str] = set()
+    for orig in files:
+        f = convert_heic(orig, out_dir / "converted") if orig.suffix.lower() in CONVERTIBLE_EXTS else orig
+        stem = page_slug(f.stem)
+        while stem in used_stems:  # «отчёт.pdf» и «отчёт.png» не должны затирать друг друга
+            stem = f"{stem}_{hashlib.sha1(str(f).encode()).hexdigest()[:4]}"
+        used_stems.add(stem)
         if f.suffix.lower() == ".pdf":
             doc = pdfium.PdfDocument(str(f))
             n_pages = len(doc)
@@ -142,6 +138,7 @@ def inspect_documents(
                 page = doc[idx]
                 raw_txt = page.get_textpage().get_text_bounded()
                 cleaned, dirty = clean_pdf_text(raw_txt)
+                ref = find_reference(f, idx + 1, n_pages)
                 scripts = detect_scripts(cleaned)
                 # Cheap complexity estimate before full render
                 prelim = score_complexity(cleaned if len(cleaned) >= 40 else None, 0.15, scripts)
@@ -153,12 +150,13 @@ def inspect_documents(
                     "cleaned": cleaned,
                     "dirty": dirty,
                     "scripts": scripts,
+                    "ref": ref,
                 }))
             doc.close()
         else:
             img = Image.open(f).convert("RGB")
             dark = compute_dark_pixel_ratio(img)
-            prelim = score_complexity(None, dark, {})
+            prelim = score_complexity(None, dark, {}) if dark >= BLANK_DARK else 0.0
             candidates.append((prelim, {
                 "kind": "image",
                 "file": f,
@@ -167,11 +165,23 @@ def inspect_documents(
                 "cleaned": None,
                 "dirty": 0,
                 "scripts": {},
+                "ref": find_reference(orig, 1, 1),
+                "orig": orig,
             }))
 
-    # Pick top-N hardest diverse pages (preserving file order after selection)
+    # Самые сложные страницы, но с эталоном хотя бы половина выборки (если такие есть):
+    # иначе «самыми сложными» всегда оказываются сканы, а точность на них посчитать нечем.
     candidates.sort(key=lambda x: -x[0])
-    chosen = candidates[: max(1, sample_pages)]
+    n = max(1, sample_pages)
+    has_ref = [c for c in candidates if c[1]["ref"] or len(c[1]["cleaned"] or "") >= 80]
+    reserve = min(len(has_ref), (n + 1) // 2)
+    chosen = has_ref[:reserve]
+    taken = {id(c) for c in chosen}
+    for c in candidates:
+        if len(chosen) >= n:
+            break
+        if id(c) not in taken:
+            chosen.append(c)
     chosen.sort(key=lambda x: (x[1]["file"].name, x[1]["page_num"]))
 
     manifest: list[PageMeta] = []
@@ -196,23 +206,32 @@ def inspect_documents(
         cleaned = item["cleaned"]
         ptype = classify_page(cleaned, item["dirty"], dark)
         gt = cleaned if ptype == "digital-clean" else None
+        gt_source = "pdf-text" if gt else None
         scripts = item["scripts"]
+        if item["ref"]:  # файл-эталон от человека важнее текстового слоя PDF
+            ref_text = clean_pdf_text(item["ref"].read_text(encoding="utf-8", errors="replace"))[0]
+            if ref_text:
+                gt, gt_source, scripts = ref_text, "reference-file", detect_scripts(ref_text)
         c_score = score_complexity(gt, dark, scripts)
         sha = hashlib.sha256(out_png.read_bytes()).hexdigest()[:16]
 
         notes = []
-        if ptype == "scanned":
-            notes.append("no PDF text layer (zero-label eval)")
+        if dark < BLANK_DARK:
+            notes.append("похоже на пустую страницу")
+        if gt_source == "reference-file":
+            notes.append(f"эталон: {item['ref'].name}")
+        elif ptype == "scanned":
+            notes.append("нет эталона: оценка только по здоровью вывода")
         elif ptype == "dirty-cmap":
-            notes.append("dirty CMap detected (zero-label eval)")
-        else:
-            notes.append(f"{len(extract_numbers(gt or ''))} nums")
+            notes.append("битый текстовый слой PDF: оценка только по здоровью вывода")
+        if gt:
+            notes.append(f"чисел: {len(extract_numbers(gt))}")
             if scripts.get("kk", 0) > 0:
-                notes.append(f"{scripts['kk']} KK glyphs")
+                notes.append(f"казахских букв: {scripts['kk']}")
 
         manifest.append(PageMeta(
             page_id=page_id,
-            source_file=f.name,
+            source_file=item.get("orig", f).name,
             page_number=pnum,
             image_relpath=f"pages/{page_id}.png",
             width=img.size[0],
@@ -222,6 +241,7 @@ def inspect_documents(
             complexity_score=c_score,
             dark_pixel_ratio=dark,
             gt_text=gt,
+            gt_source=gt_source,
             gt_chars=len(gt) if gt else 0,
             gt_numbers=len(extract_numbers(gt)) if gt else 0,
             detected_scripts=scripts,
