@@ -150,3 +150,15 @@ def describe(path: Path) -> str:
         return f"PDF · {n} стр. · {ref} · {sz}"
     ref = "есть эталон" if find_reference(path, 1, 1) else "без эталона"
     return f"фото · {ref} · {sz}"
+
+
+def reference_fingerprint(path: Path) -> list[list]:
+    """Отпечаток файлов-эталонов рядом с документами: изменился — список страниц пересобирается."""
+    folder = path if path.is_dir() else path.parent
+    pattern = "**/*" if path.is_dir() else f"{path.stem}*"
+    out = []
+    for p in sorted(folder.glob(pattern)):
+        if p.is_file() and p.suffix.lower() in REF_EXTS:
+            st = p.stat()
+            out.append([str(p.relative_to(folder)), st.st_size, int(st.st_mtime)])
+    return out

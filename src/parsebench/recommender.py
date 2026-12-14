@@ -166,6 +166,8 @@ class RecommendationPlan(BaseModel):
     intents: dict[str, Any] = Field(default_factory=dict, description="Итоговые параметры, по которым подобраны модели")
     intent_sources: dict[str, str] = Field(default_factory=dict, description="Откуда каждое поле: flag | text | default | hardware")
     clarify_ru: list[str] = Field(default_factory=list, description="Что стоит уточнить у человека (поле взято по умолчанию)")
+    status: str = Field("ok", description="ok | no_compatible_backend (ничего не запустится на этом ПК без нарушения ограничений)")
+    cloud_allowed: bool = Field(False, description="Внешний API разрешён явно (--where cloud / intents.where=cloud)")
 
 
 LANGS = ("ru", "kk", "en", "tr", "uz")
@@ -568,6 +570,7 @@ def recommend_configuration(
     if cloud_to_confirm and "where" not in given:
         clarify.insert(0, CLOUD_CONFIRM_RU)
 
+    cloud_allowed = bool(intents["want_cloud"]) and sources.get("where") == "flag" and not intents["want_local_only"]
     eff_ram = intents["effective_ram_gb"]
     langs: list[str] = intents["languages"]
     needs_kk = "kk" in langs
@@ -621,8 +624,8 @@ def recommend_configuration(
 
         max_models = 2 if intents["want_fast"] else (4 if (eff_ram >= 24.0 and intents["want_max_acc"]) else 3)
 
-        # Если явно запрошено облако или нет MLX — добавляем API
-        if (intents["want_cloud"] or not has_mlx) and not intents["want_local_only"]:
+        # Документы уходят наружу только с явного разрешения: желание из текста или отсутствие MLX — не разрешение
+        if cloud_allowed:
             selected_ids.append("openai_gpt4o_mini")
             if not has_api_key:
                 notes.append("Для облачного API задайте переменную OPENAI_API_KEY или OPENROUTER_API_KEY.")
@@ -649,14 +652,19 @@ def recommend_configuration(
                 if not ok_g:
                     excluded.append(ExcludedCombo(combo_id="gemma4_1120", reason_ru=reason_g or "не влезает по RAM/скорости"))
 
-    # Запасной вариант, если вообще ничего локально не подошло и пользователь запретил облако
+    # Ничего не подошло: честный отказ с объяснением, без подмены моками или облаком
+    status = "ok"
     if not selected_ids:
-        if intents["want_local_only"]:
-            selected_ids = ["mock_fast", "mock_loop"]
-            notes.append("Локальный MLX/GPU не обнаружен — выбран безопасный dry-run для проверки пайплайна.")
+        status = "no_compatible_backend"
+        if not has_mlx and hw.arch == "arm64" and hw.os == "Darwin":
+            notes.append("Локальные модели не запустятся: не установлен mlx-vlm. Установите: pip install 'parsebench[mlx]'.")
+        elif not has_mlx:
+            notes.append("На этом ПК пока нет встроенного локального OCR: модели каталога требуют Apple Silicon (MLX). "
+                         "CPU-движок для Windows/Linux в разработке.")
         else:
-            selected_ids = ["openai_gpt4o_mini"]
-            notes.append("Локальный MLX не найден — переключились на OpenAI-compatible Vision API.")
+            notes.append("Ни одна локальная модель не проходит ограничения по памяти или времени — ослабьте --ram / --max-latency.")
+        if not cloud_allowed and not intents["want_local_only"]:
+            notes.append("Если документы можно отправлять во внешний сервис, разрешите это явно: --where cloud.")
 
     if intents["is_gemma_ab"]:
         doc_profile = "Контролируемый A/B-тест бюджета визуальных токенов Gemma 4 (280 vs 1120)"
@@ -707,6 +715,8 @@ def recommend_configuration(
         intents=_intent_summary(intents),
         intent_sources=sources,
         clarify_ru=clarify,
+        status=status,
+        cloud_allowed=cloud_allowed,
     )
 
 

@@ -110,7 +110,13 @@ class DLARunner:
         id2label = getattr(self.model.config, "id2label", {}) or {}
 
         elements: list[dict[str, Any]] = []
-        polygons = res.get("polygons") if isinstance(res, dict) else None
+        # PP-DocLayoutV4 (transformers) отдаёт четырёхугольники как `polygon_points` [N, 4, 2];
+        # ключ `polygons` оставлен для совместимости. Без них Quad молча превращается в BBox.
+        polygons = None
+        if isinstance(res, dict):
+            polygons = res.get("polygon_points")
+            if polygons is None:
+                polygons = res.get("polygons")
         orders = res.get("order_seq") if isinstance(res, dict) else None
 
         for idx, (score, label_id, box) in enumerate(zip(res["scores"], res["labels"], res["boxes"])):

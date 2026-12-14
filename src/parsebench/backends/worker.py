@@ -4,30 +4,15 @@ from __future__ import annotations
 
 import json
 import sys
-import time
 from pathlib import Path
 
 from PIL import Image
 
-from parsebench.backends.dla import DLARunner, rectify_crop
+from parsebench.backends.dla import DLARunner
+from parsebench.backends.pagerun import EXECUTOR_VERSION, run_page
 from parsebench.backends.readers import make_reader
 from parsebench.metrics import evaluate_zero_label, score_against_gt
 from parsebench.schema import ComboSpec, PageMeta, RunRecord
-
-
-def _prompt_for_block(spec: ComboSpec, label: str) -> str:
-    if "prompt" in spec.knobs:
-        return str(spec.knobs["prompt"])
-    low = label.lower()
-    if "table" in low:
-        return "Table Recognition:"
-    if "formula" in low:
-        return "Formula Recognition:"
-    if "chart" in low:
-        return "Chart Recognition:"
-    if "seal" in low:
-        return "Seal Recognition:"
-    return "OCR:"
 
 
 def run_combo_job(work_dir: Path, combo: ComboSpec, languages: list[str], force: bool = False) -> list[RunRecord]:
@@ -37,7 +22,7 @@ def run_combo_job(work_dir: Path, combo: ComboSpec, languages: list[str], force:
 
     cache_dir = work_dir / "runs" / combo.id
     cache_dir.mkdir(parents=True, exist_ok=True)
-    combo_hash = combo.cache_hash()
+    combo_hash = f"{combo.cache_hash()}-x{EXECUTOR_VERSION}"
 
     dla = DLARunner(combo.dla)
     reader = make_reader(combo)
@@ -54,36 +39,9 @@ def run_combo_job(work_dir: Path, combo: ComboSpec, languages: list[str], force:
 
         img = Image.open(work_dir / page.image_relpath).convert("RGB")
         try:
-            t_all = time.perf_counter()
-            if combo.dla != "none":
-                els, dla_ms = dla.detect(img, threshold=float(combo.knobs.get("dla_threshold", 0.45)))
-                parts: list[str] = []
-                tot_tok = 0
-                peak_rams: list[float] = []
-                pad = int(combo.knobs.get("pad", 8))
-                for el in els:
-                    crop = rectify_crop(img, el, combo.rectify, pad=pad)
-                    out = reader.read_image(crop, _prompt_for_block(combo, el["label"]), page=page)
-                    if out["text"]:
-                        parts.append(out["text"])
-                    tot_tok += int(out["gen_tokens"])
-                    if out["peak_ram_gb"] is not None:
-                        peak_rams.append(float(out["peak_ram_gb"]))
-                full_text = "\n\n".join(parts)
-                elapsed = round(time.perf_counter() - t_all, 2)
-                tps = round(tot_tok / max(elapsed, 1e-6), 1)
-                peak_ram = round(max(peak_rams), 2) if peak_rams else None
-                blocks_n = len(els)
-            else:
-                prompt = str(combo.knobs.get("prompt", "OCR:"))
-                out = reader.read_image(img, prompt, page=page)
-                full_text = out["text"]
-                elapsed = float(out["elapsed_s"])
-                dla_ms = 0.0
-                tot_tok = int(out["gen_tokens"])
-                tps = float(out["gen_tps"])
-                peak_ram = out["peak_ram_gb"]
-                blocks_n = 1
+            res = run_page(img, combo, dla, reader, page=page)
+            full_text, elapsed, dla_ms = res["text"], res["elapsed_s"], res["dla_ms"]
+            tot_tok, tps, peak_ram, blocks_n = res["gen_tokens"], res["gen_tps"], res["peak_ram_gb"], res["blocks"]
 
             scores = score_against_gt(full_text, page.gt_text, languages) if page.gt_text else score_against_gt("", "", languages)
             if not page.gt_text:

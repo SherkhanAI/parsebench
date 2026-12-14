@@ -382,20 +382,8 @@ def _wizard_recommend_flow(hw: HardwareProfile, run_eval_fn: Any, export_fn: Any
     if user_query is None:
         return
 
-    use_llm = False
-    if user_query.strip() and (hw.backends.get("mlx_lm") or any(hw.env_keys.values())):
-        engine_pick = q.select(
-            "Каким движком разобрать ваш запрос?",
-            choices=[
-                Choice("Встроенные правила (<5 мс, оффлайн)", value="rules"),
-                Choice("Мини-LLM советник + проверка под железо ПК", value="llm"),
-            ],
-            style=WIZARD_STYLE,
-            instruction="(стрелки, Enter)",
-        ).ask()
-        use_llm = engine_pick == "llm"
-
-    plan: RecommendationPlan = recommend_configuration(hw, query=user_query, use_llm=use_llm)
+    # Запрос разбирает локальная модель T1 + правила: оффлайн, < 1 мс. Мини-LLM — только флагом `recommend --llm`.
+    plan: RecommendationPlan = recommend_configuration(hw, query=user_query)
 
     while True:
         render_recommendation_panel(hw.model_dump(), plan)
@@ -430,6 +418,10 @@ def _wizard_recommend_flow(hw: HardwareProfile, run_eval_fn: Any, export_fn: Any
                 item("+", f"Конфигурация сохранена в [bold {CREAM}]{saved}[/]")
                 gap()
                 command_hint("Запуск:", f"parsebench eval run <документ> --config {saved}")
+            return
+        if next_step == "run" and not plan.selected and not plan.custom_combos:
+            gap()
+            out(f"[{STONE}]Запускать нечего: на этом ПК нет подходящих моделей (см. заметки выше).[/]")
             return
         if next_step == "run":
             cfg_path: Path | None = None

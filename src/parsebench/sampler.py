@@ -50,7 +50,7 @@ def compute_dark_pixel_ratio(img: Image.Image) -> float:
     """Estimate fraction of non-white 'ink' pixels on a page (fast downsampled grayscale)."""
     thumb = img.convert("L")
     thumb.thumbnail((400, 400))
-    px = list(thumb.getdata())
+    px = thumb.tobytes()  # «L»: один байт на пиксель
     if not px:
         return 0.0
     dark = sum(1 for v in px if v < 215)

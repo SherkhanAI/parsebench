@@ -338,7 +338,10 @@ def render_recommendation_panel(hw: dict[str, Any], plan: Any) -> None:
     print_panel(kv_grid(rows), title="Подбор конфигурации под ваш ПК")
 
     n = len(plan.selected) + len(plan.custom_combos)
-    heading("Рекомендованные комбинации", f"{n} шт.")
+    if n == 0:
+        heading("Подходящих комбинаций нет", "на этом ПК с этими ограничениями ничего не запустится")
+    else:
+        heading("Рекомендованные комбинации", f"{n} шт.")
     tbl = make_table()
     tbl.add_column("ID", style=f"bold {AMBER}", no_wrap=True)
     tbl.add_column("RAM", justify="right", no_wrap=True)
@@ -351,7 +354,8 @@ def render_recommendation_panel(hw: dict[str, Any], plan: Any) -> None:
         tbl.add_row(r.combo_id, f"~{r.est_ram_gb:.1f}G", f"~{r.est_sec_page:.0f}с", cache_s, r.reason_ru)
     for c in plan.custom_combos:
         tbl.add_row(c.id, "-", "-", f"[{AMBER}]своя[/]", f"{c.label} ({c.model_id})")
-    print_table(tbl)
+    if n:
+        print_table(tbl)
 
     if plan.excluded:
         heading("Исключены для вашего ПК")
@@ -488,8 +492,16 @@ def render_leaderboard(rows: list[dict[str, Any]], work_dir: Path) -> None:
             tbl.add_row(rank, r["label"], score_s, num_s, diac_s, f"[{hlth_clr}]{r['health']:.0f}[/]", f"{r['avg_time_s']:.1f}с", _flags_short(r["flags"]))
     print_table(tbl)
 
-    if rows and rows[0]["ok_pages"] > 0:
-        w = rows[0]
+    winner = next((r for r in rows if r.get("passes_constraints", True) and r["ok_pages"] > 0), None)
+    if rows and winner is None:
+        lines = [(r["label"], f"[{CORAL}]{'; '.join(r.get('violations') or ['не прошла'])}[/]") for r in rows[:4]]
+        print_panel(kv_grid(lines), title="Ни одна модель не прошла ограничения", border=CORAL)
+        gap()
+        command_hint("Ослабьте ограничения или экспортируйте модель явно:",
+                     f"parsebench pipeline export {short_path(work_dir)} --combo {rows[0]['combo_id']}")
+        return
+    if winner is not None:
+        w = winner
         metrics = [f"Балл {w['composite']:.1f}" if w["composite"] is not None else f"Health {w['health']:.0f}"]
         if w["num_f1"] is not None:
             metrics.append(f"цифры {w['num_f1']:.1f}%")

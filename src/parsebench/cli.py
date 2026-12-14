@@ -21,6 +21,8 @@ from parsebench.presets import BUILTIN_PRESETS, resolve_combos, write_starter_co
 from parsebench.recommender import recommend_configuration, save_plan_to_yaml
 from parsebench.sampler import inspect_documents
 from parsebench.schema import ComboSpec, PageMeta, RunRecord
+from parsebench.docinput import reference_fingerprint
+from parsebench.ui import out as ui_out
 from parsebench.ui import (
     reference_summary,
     AMBER,
@@ -174,11 +176,49 @@ def _inspect_or_fail(doc_path: Path, out: Path, sample: int, dpi: int, explicit:
     raise AssertionError("unreachable")
 
 
+def _read_run_meta(work_dir: Path) -> dict:
+    try:
+        return json.loads((work_dir / "run.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _rescore(rec: RunRecord, page: PageMeta, combo: ComboSpec, languages: list[str]) -> RunRecord:
+    """Кэшируется распознанный текст, а не оценка: эталон и языки могли измениться после прогона."""
+    from parsebench.metrics import evaluate_zero_label, score_against_gt
+
+    scores = score_against_gt(rec.text, page.gt_text, languages) if page.gt_text else None
+    if scores is None:
+        scores = score_against_gt("", "", languages).model_copy(update={
+            "composite": None, "one_minus_ned": None, "token_f1": None, "num_f1": None, "diacritic_f1": None})
+    health = evaluate_zero_label(rec.text, page, languages, gen_tokens=rec.gen_tokens,
+                                 max_tokens=int(combo.knobs.get("max_tokens", 2600)))
+    return rec.model_copy(update={"scores": scores, "health": health})
+
+
+def pick_winner(rows: list[dict]) -> dict | None:
+    """Победитель — лучший из прошедших все ограничения. Никто не прошёл — победителя нет."""
+    return next((r for r in rows if r["passes_constraints"] and r["ok_pages"] > 0), None)
+
+
+def _decision(rows: list[dict]) -> dict:
+    w = pick_winner(rows)
+    return {
+        "winner": w["combo_id"] if w else None,
+        "status": "ok" if w else "no_feasible_candidate",
+        "rejected": {r["combo_id"]: r["violations"] for r in rows if r["violations"]},
+    }
+
+
 def _summarize_runs(
     work_dir: Path,
     max_latency: float | None = None,
     min_num_f1: float | None = None,
 ) -> tuple[list[dict], dict[str, ComboSpec], list[PageMeta], list[RunRecord]]:
+    if max_latency is None and min_num_f1 is None:  # report/export: те же ограничения, что при запуске
+        saved = _read_run_meta(work_dir).get("settings", {})
+        max_latency, min_num_f1 = saved.get("max_latency_s"), saved.get("min_num_f1")
+    languages = _read_run_meta(work_dir).get("settings", {}).get("languages") or ["ru", "kk"]
     manifest = [PageMeta.model_validate(m) for m in json.loads((work_dir / "manifest.json").read_text(encoding="utf-8"))]
     combos_list = [ComboSpec.model_validate(c) for c in json.loads((work_dir / "combos.json").read_text(encoding="utf-8"))]
     combos = {c.id: c for c in combos_list}
@@ -191,7 +231,10 @@ def _summarize_runs(
         for m in manifest:
             rp = cdir / f"{m.page_id}.json"
             if rp.exists():
-                records.append(RunRecord.model_validate_json(rp.read_text(encoding="utf-8")))
+                rec = RunRecord.model_validate_json(rp.read_text(encoding="utf-8"))
+                if rec.status == "ok" and rec.page_sha256 == m.image_sha256:
+                    rec = _rescore(rec, m, c, languages)
+                records.append(rec)
 
     apply_consensus_anomalies(records)
 
@@ -215,6 +258,7 @@ def _summarize_runs(
                 "ok_pages": 0,
                 "total_pages": len(manifest),
                 "passes_constraints": False,
+                "violations": ["нет ни одной успешно обработанной страницы"],
             })
             continue
 
@@ -232,11 +276,17 @@ def _summarize_runs(
                 if tag not in all_flags:
                     all_flags.append(tag)
 
-        passes = True
+        violations: list[str] = []
         if max_latency is not None and avg_t > max_latency:
-            passes = False
-        if min_num_f1 is not None and num_f1 is not None and num_f1 < min_num_f1:
-            passes = False
+            violations.append(f"время {avg_t:.1f} с/стр > лимита {max_latency:g} с")
+        if min_num_f1 is not None:
+            if num_f1 is None:
+                violations.append(f"точность цифр не измерена (нет эталона), требуется ≥ {min_num_f1:g}%")
+            elif num_f1 < min_num_f1:
+                violations.append(f"цифры {num_f1:.1f}% < требуемых {min_num_f1:g}%")
+        if len(ok_recs) < len(manifest):
+            violations.append(f"сбой на {len(manifest) - len(ok_recs)} из {len(manifest)} стр.")
+        passes = not violations
 
         rows.append({
             "combo_id": c.id,
@@ -253,6 +303,7 @@ def _summarize_runs(
             "ok_pages": len(ok_recs),
             "total_pages": len(manifest),
             "passes_constraints": passes,
+            "violations": violations,
         })
 
     def rank_key(row: dict) -> tuple:
@@ -337,7 +388,7 @@ def recommend(
         item("+", f"Сохранено в [bold {CREAM}]{short_path(saved_path)}[/]")
         gap()
         command_hint("Запуск:", f"parsebench eval run --config {short_path(saved_path)}")
-    else:
+    elif plan.selected:
         combo_arg = ",".join(r.combo_id for r in plan.selected)
         gap()
         command_hint("Быстрый запуск:", f"parsebench eval run <документ> --combos {combo_arg} --lang {','.join(plan.languages)}")
@@ -458,7 +509,7 @@ def eval_run(
     lang: str | None = typer.Option(None, "--lang", help="Целевые языки, напр. ru,kk"),
     sample: int | None = typer.Option(None, "--sample", "-n", help="Число отбираемых страниц"),
     pages: str | None = typer.Option(None, "--pages", help="Конкретные страницы PDF, напр. 13,148"),
-    dpi: int = typer.Option(150, "--dpi", help="DPI рендеринга PDF"),
+    dpi: int | None = typer.Option(None, "--dpi", help="DPI рендеринга PDF [по умолчанию 150]"),
     max_latency: float | None = typer.Option(None, "--max-latency", help="Лимит времени (с/стр)"),
     min_num_f1: float | None = typer.Option(None, "--min-num-f1", help="Мин. точность цифр Num-F1 (%)"),
     force: bool = typer.Option(False, "--force", help="Игнорировать кэш и пересчитать заново"),
@@ -472,10 +523,54 @@ def eval_run(
     if workflow and wf is None:
         fail(f"Неизвестный сценарий '{workflow}'.", "Список сценариев: parsebench workflow list", as_json=as_json)
 
-    langs = [x.strip() for x in lang.split(",") if x.strip()] if lang else (wf.languages if wf else ["ru", "kk"])
-    n_sample = sample if sample is not None else (wf.sample_pages if wf else 4)
+    cfg = None
+    if config is not None:
+        if not config.exists():
+            fail(f"Конфиг не найден: {config}", "Создайте его: parsebench recommend \"...\" --save parsebench.yaml", as_json=as_json)
+        import yaml
+
+        from parsebench.schema import BenchConfig
+
+        cfg = BenchConfig.model_validate(yaml.safe_load(config.read_text(encoding="utf-8")) or {})
+    # Единый порядок: флаг → YAML → workflow → значение по умолчанию. Источник каждого поля пишем в run.json.
+    settings: dict[str, Any] = {}
+    sources: dict[str, str] = {}
+
+    def pick(name: str, flag: Any, cfg_val: Any, wf_val: Any, default: Any) -> Any:
+        for src, val in (("flag", flag), ("config", cfg_val), ("workflow", wf_val), ("default", default)):
+            if val is not None:
+                settings[name], sources[name] = val, src
+                return val
+        settings[name], sources[name] = None, "none"
+        return None
+
+    cfg_set = cfg.model_fields_set if cfg else set()
+    langs = pick("languages", [x.strip() for x in lang.split(",") if x.strip()] if lang else None,
+                 cfg.languages if cfg and "languages" in cfg_set else None, wf.languages if wf else None, ["ru", "kk"])
+    n_sample = pick("sample_pages", sample, cfg.sample_pages if cfg and "sample_pages" in cfg_set else None,
+                    wf.sample_pages if wf else None, 4)
+    dpi = pick("dpi", dpi, cfg.dpi if cfg and "dpi" in cfg_set else None, None, 150)
+    max_latency = pick("max_latency_s", max_latency, cfg.max_latency_s if cfg else None, None, None)
+    wf_f1 = (wf.recommended_constraints or {}).get("min_num_f1") if wf else None
+    min_num_f1 = pick("min_num_f1", min_num_f1, cfg.min_num_f1 if cfg else None, wf_f1, None)
     combo_names = [x.strip() for x in combos.split(",") if x.strip()] if combos else (wf.combos if wf else (None if config else ["auto"]))
-    specs = resolve_combos(combo_names, config_path=config)
+    try:
+        specs = resolve_combos(combo_names, config_path=config)
+    except (ValueError, KeyError) as e:
+        fail(f"Неизвестная комбинация: {e}", "Список: parsebench model list", as_json=as_json)
+    if not as_json:
+        parts = [f"языки {','.join(langs)}", f"страниц {n_sample}", f"DPI {dpi}"]
+        if max_latency is not None:
+            parts.append(f"лимит {max_latency:g} с/стр")
+        if min_num_f1 is not None:
+            parts.append(f"цифры ≥ {min_num_f1:g}%")
+        out_line = " · ".join(parts)
+        src_note = ", ".join(sorted({v for v in sources.values() if v not in ("default", "none")}))
+        external = [c for c in specs if c.adapter == "openai_compat"]
+        gap()
+        for c in external:
+            ui_out(f"[{AMBER}]! Страницы будут отправлены во внешний API: {c.base_url or 'api.openai.com'} ({c.id})[/]")
+        ui_out(f"[{STONE}]План: {out_line}" + (f"  (из: {src_note})" if src_note else "") + "[/]")
 
     explicit = [int(x.strip()) for x in pages.split(",") if x.strip()] if pages else None
     manifest_file = out / "manifest.json"
@@ -485,6 +580,7 @@ def eval_run(
         "sample": n_sample,
         "pages": explicit,
         "dpi": dpi,
+        "references": reference_fingerprint(doc_path),
     }
     same_source = False
     if manifest_file.exists() and source_meta_file.exists():
@@ -555,6 +651,14 @@ def eval_run(
             job_file.unlink(missing_ok=True)
 
     rows, _, _, _ = _summarize_runs(out, max_latency=max_latency, min_num_f1=min_num_f1)
+    decision = _decision(rows)
+    (out / "run.json").write_text(json.dumps({
+        "source": str(doc_path.resolve()),
+        "settings": settings,
+        "sources": sources,
+        "combos": [c.id for c in specs],
+        "decision": decision,
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
     from parsebench.reporter import build_html_report
 
     html_path = build_html_report(out, out / "report.html")
@@ -563,7 +667,9 @@ def eval_run(
         _emit_json({
             "work_dir": str(out.resolve()),
             "report_html": str(html_path.resolve()),
-            "winner": rows[0] if rows else None,
+            "winner": pick_winner(rows),
+            "decision": decision,
+            "settings": settings,
             "reference": reference_summary(out),
             "leaderboard": rows,
         })
@@ -592,7 +698,8 @@ def eval_report(
     target = out_html or (work_dir / "report.html")
     html_path = build_html_report(work_dir, target)
     if as_json:
-        _emit_json({"work_dir": str(work_dir.resolve()), "report_html": str(html_path.resolve()), "winner": rows[0] if rows else None, "leaderboard": rows})
+        _emit_json({"work_dir": str(work_dir.resolve()), "report_html": str(html_path.resolve()), "winner": pick_winner(rows),
+                    "decision": _decision(rows), "leaderboard": rows})
         return
     render_leaderboard(rows, work_dir)
     render_arena_footer(html_path)
@@ -622,12 +729,17 @@ def pipeline_export(
             fail(f"Комбинация '{combo_id}' не найдена.", f"Доступны: {', '.join(combos_map)}", as_json=as_json)
         chosen_row = next(r for r in rows if r["combo_id"] == combo_id)
     elif winner:
-        chosen_row = rows[0]
+        chosen_row = pick_winner(rows)
+        if chosen_row is None:
+            rejected = "; ".join(f"{r['combo_id']}: {', '.join(r['violations'])}" for r in rows[:3])
+            fail("Ни одна комбинация не прошла ограничения прогона — экспортировать нечего.",
+                 f"{rejected}. Если всё равно нужен код, выберите явно: --combo <id>", as_json=as_json)
     else:
         fail("Не выбрана комбинация для экспорта.", "Укажите --winner или --combo <id>", as_json=as_json)
 
     spec = combos_map[chosen_row["combo_id"]]
-    files = export_pipeline(spec, out, metrics_summary=chosen_row)
+    run_settings = _read_run_meta(work_dir).get("settings", {})
+    files = export_pipeline(spec, out, metrics_summary=chosen_row, dpi=int(run_settings.get("dpi") or 150))
     if as_json:
         _emit_json({
             "combo": spec.model_dump(exclude_none=True),
