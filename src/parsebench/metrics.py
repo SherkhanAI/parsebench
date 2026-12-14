@@ -45,11 +45,12 @@ def tokenize(txt: str) -> list[str]:
 def extract_numbers(txt: str) -> list[str]:
     """Extract financial numbers & percentages, normalizing accounting negatives (328 647) -> -328647."""
     clean = strip_markup(txt)
-    clean = re.sub(r"\(\s*(\d{1,3}(?:[ \u00a0]\d{3})*(?:[.,]\d+)?%?)\s*\)", r"-\1", clean)
-    raw = re.findall(r"(?<!\w)-?\d{1,3}(?:[ \u00a0]\d{3})*(?:[.,]\d+)?%?(?!\w)", clean)
+    clean = re.sub(r"\(\s*((?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[.,]\d+)?%?)\s*\)", r"-\1", clean)
+    # Число с разрядами через пробел («368 988») или без них («368988», «2023»): оба написания — одно число
+    raw = re.findall(r"(?<!\w)-?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[.,]\d+)?%?(?!\w)", clean)
     out = []
     for n in raw:
-        v = re.sub(r"[ \u00a0]", "", n).replace(",", ".")
+        v = re.sub(r"[ \u00a0\u202f]", "", n).replace(",", ".")
         digits = v.lstrip("-").replace(".", "").replace("%", "")
         if len(digits) >= 2:
             out.append(v)

@@ -20,6 +20,11 @@ dependencies = [
   "rapidfuzz>=3.9.0",
   "pyyaml>=6.0.1",
   "pydantic>=2.7.0",
+  # CPU OCR (PP-OCRv5 ONNX) работает на любой ОС без GPU — поэтому в базовой установке
+  "onnxruntime>=1.18.0",
+  "opencv-python-headless>=4.9.0",
+  "numpy>=1.26.0",
+  "huggingface-hub>=0.26.0",
 ]
 
 [project.optional-dependencies]

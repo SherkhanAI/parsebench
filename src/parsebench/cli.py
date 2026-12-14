@@ -162,12 +162,13 @@ def _resolve_doc_path(path: Path | None, as_json: bool) -> Path:
     return picked
 
 
-def _inspect_or_fail(doc_path: Path, out: Path, sample: int, dpi: int, explicit: list[int] | None, as_json: bool) -> list[PageMeta]:
+def _inspect_or_fail(doc_path: Path, out: Path, sample: int, dpi: int, explicit: list[int] | None, as_json: bool,
+                     max_side: int = 3200) -> list[PageMeta]:
     """Отбор страниц с понятной ошибкой вместо traceback (битый PDF, не картинка и т.п.)."""
     from parsebench.docinput import DocInputError
 
     try:
-        return inspect_documents(doc_path, out, sample_pages=sample, dpi=dpi, explicit_pages=explicit)
+        return inspect_documents(doc_path, out, sample_pages=sample, dpi=dpi, explicit_pages=explicit, max_side=max_side)
     except DocInputError as e:
         fail(str(e), e.hint, as_json=as_json)
     except Exception as e:  # pypdfium2 / PIL: повреждённый или зашифрованный файл
@@ -550,6 +551,7 @@ def eval_run(
     n_sample = pick("sample_pages", sample, cfg.sample_pages if cfg and "sample_pages" in cfg_set else None,
                     wf.sample_pages if wf else None, 4)
     dpi = pick("dpi", dpi, cfg.dpi if cfg and "dpi" in cfg_set else None, None, 150)
+    max_side = pick("max_side", None, cfg.max_side if cfg and "max_side" in cfg_set else None, None, 3200)
     max_latency = pick("max_latency_s", max_latency, cfg.max_latency_s if cfg else None, None, None)
     wf_f1 = (wf.recommended_constraints or {}).get("min_num_f1") if wf else None
     min_num_f1 = pick("min_num_f1", min_num_f1, cfg.min_num_f1 if cfg else None, wf_f1, None)
@@ -580,6 +582,7 @@ def eval_run(
         "sample": n_sample,
         "pages": explicit,
         "dpi": dpi,
+        "max_side": max_side,
         "references": reference_fingerprint(doc_path),
     }
     same_source = False
@@ -592,7 +595,7 @@ def eval_run(
     if force or not manifest_file.exists() or not same_source:
         if not as_json:
             step_header(1, 3, f"Отбор до {n_sample} самых сложных страниц из {doc_path.name}")
-        manifest = _inspect_or_fail(doc_path, out, n_sample, dpi, explicit, as_json)
+        manifest = _inspect_or_fail(doc_path, out, n_sample, dpi, explicit, as_json, max_side=max_side)
         source_meta_file.write_text(json.dumps(desired_meta, ensure_ascii=False, indent=2), encoding="utf-8")
     else:
         manifest = [PageMeta.model_validate(m) for m in json.loads(manifest_file.read_text(encoding="utf-8"))]
@@ -739,7 +742,8 @@ def pipeline_export(
 
     spec = combos_map[chosen_row["combo_id"]]
     run_settings = _read_run_meta(work_dir).get("settings", {})
-    files = export_pipeline(spec, out, metrics_summary=chosen_row, dpi=int(run_settings.get("dpi") or 150))
+    files = export_pipeline(spec, out, metrics_summary=chosen_row, dpi=int(run_settings.get("dpi") or 150),
+                            max_side=int(run_settings.get("max_side") or 3200))
     if as_json:
         _emit_json({
             "combo": spec.model_dump(exclude_none=True),

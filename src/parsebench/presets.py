@@ -32,6 +32,15 @@ BUILTIN_PRESETS: dict[str, ComboSpec] = {
         model_id="mlx-community/PaddleOCR-VL-1.8-8bit",
         knobs={"max_side": 1500, "max_tokens": 1200, "pad": 8},
     ),
+    "ppocr5_cpu": ComboSpec(
+        id="ppocr5_cpu",
+        label="PP-OCRv5 CPU (ONNX, 13 MB)",
+        dla="none",
+        rectify="none",
+        adapter="onnx_cpu",
+        model_id="PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx",
+        knobs={"det_limit": 1280},
+    ),
     "paddle_whole": ComboSpec(
         id="paddle_whole",
         label="PaddleOCR-VL-1.8 без DLA (0.9B)",
@@ -160,7 +169,7 @@ def write_starter_config(path: Path, languages: list[str], preset_ids: list[str]
     payload = {
         "languages": languages,
         "dpi": 150,
-        "max_side": 1500,
+        "max_side": 3200,
         "sample_pages": 6,
         "combos": combos,
     }

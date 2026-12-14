@@ -167,6 +167,7 @@ def profile_hardware() -> HardwareProfile:
         "mlx_lm": _has_mod("mlx_lm"),
         "torch_dla": _has_mod("torch") and _has_mod("transformers"),
         "opencv_quad": _has_mod("cv2"),
+        "onnx_cpu": _has_mod("onnxruntime") and _has_mod("cv2"),
         "openai_compat_api": _has_mod("httpx"),
     }
     env_keys = {

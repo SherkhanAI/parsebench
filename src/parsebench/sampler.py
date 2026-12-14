@@ -104,7 +104,7 @@ def inspect_documents(
     out_dir: Path,
     sample_pages: int = 6,
     dpi: int = 150,
-    max_side: int = 1500,
+    max_side: int = 3200,  # страницу храним крупно: каждый ридер уменьшает под себя сам
     explicit_pages: list[int] | None = None,
 ) -> list[PageMeta]:
     """Scan a file or folder of PDFs/images, rank pages by complexity, and save a clean manifest."""

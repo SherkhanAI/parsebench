@@ -59,7 +59,7 @@ def test_yaml_settings_are_applied(doc, tmp_path):
                    "combos:\n- {id: mock_fast, label: m, dla: none, rectify: none, adapter: mock, model_id: mock}\n", encoding="utf-8")
     out = tmp_path / "o"
     _, d = _run("eval", "run", str(doc), "--config", str(cfg), "--out", str(out))
-    assert d["settings"] == {"languages": ["kk"], "sample_pages": 1, "dpi": 160, "max_latency_s": 10.0, "min_num_f1": None}
+    assert d["settings"] == {"languages": ["kk"], "sample_pages": 1, "dpi": 160, "max_side": 3200, "max_latency_s": 10.0, "min_num_f1": None}
     _, d2 = _run("eval", "run", str(doc), "--config", str(cfg), "--out", str(out), "--dpi", "200")
     assert d2["settings"]["dpi"] == 200  # флаг важнее YAML
 
@@ -110,3 +110,11 @@ def test_adding_reference_later_rescores_cached_runs(doc, tmp_path):
     ref.write_text(text, encoding="utf-8")
     _, d2 = _run("eval", "run", str(doc), "--workflow", "dry-run", "--out", str(out))  # без --force: кэш распознавания
     assert d2["reference"]["with_reference"] == 1 and d2["leaderboard"][0]["num_f1"] is not None
+
+
+def test_weak_windows_pc_gets_cpu_engine():
+    pc = profile_hardware().model_copy(update=dict(os="Windows", arch="x86_64", ram_gb=8, backends={
+        "mlx": False, "torch_dla": False, "opencv_quad": True, "onnx_cpu": True, "openai_compat_api": True}, cached_presets=[]))
+    for q in ("сканы накладных на казахском, только локально", "финансовые отчёты", "быстро, старый ноутбук"):
+        p = recommend_configuration(pc, q)
+        assert p.status == "ok" and [s.combo_id for s in p.selected] == ["ppocr5_cpu"], (q, p.selected)

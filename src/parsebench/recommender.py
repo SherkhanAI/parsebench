@@ -47,6 +47,21 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "requires_quad": False,
         "role_ru": "DLA по прямоугольникам (для A/B-сравнения с Quad на сканах)",
     },
+    "ppocr5_cpu": {
+        "min_ram_gb": 2.0,
+        "est_ram_gb": 0.8,
+        "download_gb": 0.013,
+        "est_sec_page": 2.0,
+        "supports_ru": True,
+        "supports_kk": True,
+        "supports_skew": True,
+        "supports_tables": False,
+        "requires_local_mlx": False,
+        "requires_onnx": True,
+        "requires_dla": False,
+        "requires_quad": False,
+        "role_ru": "CPU без GPU на любой ОС, 13 MB весов: лучшие цифры (98%) и казахские буквы (99%) на bench_ab; слабее в порядке чтения таблиц",
+    },
     "paddle_whole": {
         "min_ram_gb": 8.0,
         "est_ram_gb": 1.5,
@@ -591,6 +606,8 @@ def recommend_configuration(
             return False, "нет установленного mlx-vlm (Apple Silicon MLX)"
         if eff_ram < meta["min_ram_gb"]:
             return False, f"требует от {meta['min_ram_gb']:.0f} GB RAM (доступно {eff_ram:.0f} GB)"
+        if meta.get("requires_onnx") and not hw.backends.get("onnx_cpu", False):
+            return False, "не установлен onnxruntime (pip install onnxruntime opencv-python-headless)"
         if meta["requires_dla"] and not has_dla:
             return False, "не установлены torch + transformers для PP-DocLayoutV4"
         if meta["requires_quad"] and not has_quad:
@@ -610,16 +627,16 @@ def recommend_configuration(
     else:
         # Порядок кандидатов зависит от типа документов и приоритета
         if intents["is_scan_photo"]:
-            candidate_order = ["paddle_quad", "paddle_bbox", "qwen35_4b", "paddle_whole", "granite_500m", "gemma4_1120"]
+            candidate_order = ["paddle_quad", "ppocr5_cpu", "paddle_bbox", "qwen35_4b", "paddle_whole", "granite_500m", "gemma4_1120"]
             doc_profile = "Сканы и фото с телефона (перекос, перспектива, тени)"
         elif intents["is_financial"]:
-            candidate_order = ["paddle_quad", "qwen35_4b", "gemma4_1120", "granite_500m"]
+            candidate_order = ["paddle_quad", "ppocr5_cpu", "qwen35_4b", "gemma4_1120", "granite_500m"]
             doc_profile = "Финансовые отчёты и плотные таблицы (точность чисел и знаков)"
         elif intents["want_fast"]:
-            candidate_order = ["paddle_quad", "granite_500m", "paddle_whole", "qwen35_4b"]
+            candidate_order = ["ppocr5_cpu", "paddle_quad", "granite_500m", "paddle_whole", "qwen35_4b"]
             doc_profile = "Быстрый локальный парсинг (приоритет скорости и малого RAM)"
         else:
-            candidate_order = ["paddle_quad", "qwen35_4b", "granite_500m", "gemma4_1120"]
+            candidate_order = ["paddle_quad", "ppocr5_cpu", "qwen35_4b", "granite_500m", "gemma4_1120"]
             doc_profile = "Смешанные бизнес-документы (таблицы, текст, колонки)"
 
         max_models = 2 if intents["want_fast"] else (4 if (eff_ram >= 24.0 and intents["want_max_acc"]) else 3)
@@ -630,7 +647,7 @@ def recommend_configuration(
             if not has_api_key:
                 notes.append("Для облачного API задайте переменную OPENAI_API_KEY или OPENROUTER_API_KEY.")
 
-        if not intents["want_cloud"] or has_mlx:
+        if True:  # локальные кандидаты есть на любом ПК: CPU-движок ppocr5_cpu не требует MLX/GPU
             for pid in candidate_order:
                 if len(selected_ids) >= max_models:
                     break
@@ -658,9 +675,9 @@ def recommend_configuration(
         status = "no_compatible_backend"
         if not has_mlx and hw.arch == "arm64" and hw.os == "Darwin":
             notes.append("Локальные модели не запустятся: не установлен mlx-vlm. Установите: pip install 'parsebench[mlx]'.")
-        elif not has_mlx:
-            notes.append("На этом ПК пока нет встроенного локального OCR: модели каталога требуют Apple Silicon (MLX). "
-                         "CPU-движок для Windows/Linux в разработке.")
+        elif not hw.backends.get("onnx_cpu", False):
+            notes.append("Не установлен CPU-движок: pip install onnxruntime opencv-python-headless "
+                         "(или переустановите parsebench — он входит в базовую установку).")
         else:
             notes.append("Ни одна локальная модель не проходит ограничения по памяти или времени — ослабьте --ram / --max-latency.")
         if not cloud_allowed and not intents["want_local_only"]:
@@ -732,7 +749,7 @@ def save_plan_to_yaml(plan: RecommendationPlan, out_path: Path) -> Path:
     payload: dict[str, Any] = {
         "languages": plan.languages,
         "dpi": plan.dpi,
-        "max_side": 1500,
+        "max_side": 3200,
         "sample_pages": plan.sample_pages,
     }
     if plan.max_latency_s is not None:

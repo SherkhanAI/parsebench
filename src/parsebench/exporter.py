@@ -9,7 +9,7 @@ from pathlib import Path
 from parsebench.schema import ComboSpec
 
 
-def export_pipeline(combo: ComboSpec, out_dir: Path, metrics_summary: dict | None = None, dpi: int = 150, max_side: int = 1500) -> list[Path]:
+def export_pipeline(combo: ComboSpec, out_dir: Path, metrics_summary: dict | None = None, dpi: int = 150, max_side: int = 3200) -> list[Path]:
     """Generate a clean, git-commit-ready standalone Python service for the winning ComboSpec."""
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
@@ -23,6 +23,8 @@ def export_pipeline(combo: ComboSpec, out_dir: Path, metrics_summary: dict | Non
         reqs += ["mlx>=0.20.0", "mlx-vlm>=0.1.0"]
     elif combo.adapter == "openai_compat":
         reqs += ["httpx>=0.27.0"]
+    elif combo.adapter == "onnx_cpu":
+        reqs += ["onnxruntime>=1.18", "opencv-python-headless>=4.9.0", "numpy>=1.26.0", "huggingface-hub>=0.26.0", "pyyaml>=6.0"]
 
     req_path = out_dir / "requirements.txt"
     req_path.write_text("\n".join(reqs) + "\n", encoding="utf-8")
@@ -76,6 +78,7 @@ RUNTIME_FILES = {
     "dla.py": "backends/dla.py",
     "readers.py": "backends/readers.py",
     "pagerun.py": "backends/pagerun.py",
+    "cpu_ocr.py": "backends/cpu_ocr.py",
 }
 
 

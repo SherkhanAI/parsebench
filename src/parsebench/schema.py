@@ -16,7 +16,7 @@ class ComboSpec(BaseModel):
     label: str = Field(..., description="Human-readable display name")
     dla: Literal["none", "ppv4", "heron"] = "none"
     rectify: Literal["none", "bbox", "quad"] = "none"
-    adapter: Literal["mlx_vlm", "openai_compat", "mock"] = "mlx_vlm"
+    adapter: Literal["mlx_vlm", "openai_compat", "onnx_cpu", "mock"] = "mlx_vlm"
     model_id: str = Field(..., description="HF repo ID or OpenAI-compatible model name")
     base_url: str | None = Field(default=None, description="Optional OpenAI-compatible base URL")
     api_key_env: str | None = Field(default=None, description="Env var name holding API key")
@@ -102,7 +102,7 @@ class BenchConfig(BaseModel):
 
     languages: list[str] = Field(default_factory=lambda: ["ru", "kk"])
     dpi: int = 150
-    max_side: int = 1600
+    max_side: int = 3200
     sample_pages: int = 6
     max_latency_s: float | None = None
     min_num_f1: float | None = None

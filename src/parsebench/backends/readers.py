@@ -190,7 +190,37 @@ class MockReader(BaseReader):
         }
 
 
+class CpuOcrReader(BaseReader):
+    """PP-OCRv5 на ONNX Runtime: CPU, любая ОС, ~13 MB весов."""
+
+    _engine = None
+
+    def read_image(self, img: Image.Image, prompt: str, page: PageMeta | None = None) -> dict[str, Any]:
+        from parsebench.backends.cpu_ocr import CpuOCR
+
+        if CpuOcrReader._engine is None:
+            k = self.spec.knobs
+            CpuOcrReader._engine = CpuOCR(threads=k.get("threads"), det_limit=int(k.get("det_limit", 1280)))
+        res = CpuOcrReader._engine.read_page(img)
+        try:
+            import resource
+            import sys
+
+            peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (2**30 if sys.platform == "darwin" else 2**20)
+        except ImportError:  # Windows
+            peak = None
+        return {
+            "text": res["text"],
+            "elapsed_s": res["elapsed_s"],
+            "gen_tokens": 0,
+            "gen_tps": 0.0,
+            "peak_ram_gb": round(peak, 2) if peak else None,
+        }
+
+
 def make_reader(spec: ComboSpec) -> BaseReader:
+    if spec.adapter == "onnx_cpu":
+        return CpuOcrReader(spec)
     if spec.adapter == "mlx_vlm":
         return MLXVLMReader(spec)
     if spec.adapter == "openai_compat":
