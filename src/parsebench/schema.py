@@ -89,6 +89,7 @@ class RunRecord(BaseModel):
     elapsed_s: float = 0.0
     dla_ms: float = 0.0
     gen_tokens: int = 0
+    max_call_tokens: int | None = None  # больше всего токенов за один вызов модели (для DLA — за один блок)
     gen_tps: float = 0.0
     peak_ram_gb: float | None = None
     blocks_count: int = 0

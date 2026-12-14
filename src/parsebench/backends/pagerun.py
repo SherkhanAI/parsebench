@@ -19,7 +19,41 @@ from parsebench.schema import ComboSpec, PageMeta
 
 # Меняйте при любом изменении стадий: старые результаты из кэша тогда пересчитаются.
 # 2 — Quad действительно выпрямляет блоки (раньше polygon_points терялись и шёл BBox).
-EXECUTOR_VERSION = "2"
+EXECUTOR_VERSION = "4"  # 3 — фильтр блоков по knobs; 4 — max_call_tokens для честного флага обрезки
+
+IMAGE_LABELS = {"image", "figure", "picture"}
+TEXTISH = {"text", "paragraph_title", "figure_title", "vision_footnote"}
+CONTAINERS = {"table", "chart", "text"}
+
+
+def filter_blocks(els: list[dict], knobs: dict) -> list[dict]:
+    """Какие блоки разметки читать. Настройки (knobs):
+    - ocr_images: читать картинки/рисунки (в инфографике там цифры), по умолчанию нет;
+    - dedupe_nested: не читать текстовый блок, лежащий внутри таблицы/графика/текста (иначе текст дублируется).
+    """
+    if not knobs.get("ocr_images", False):
+        els = [e for e in els if e["label"].lower() not in IMAGE_LABELS]
+    if not knobs.get("dedupe_nested", False):
+        return els
+
+    def area(b):
+        return max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
+
+    def inside(a, b):  # доля a внутри b
+        ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+        iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+        return ix * iy / max(area(a), 1e-6)
+
+    kept = []
+    for i, el in enumerate(els):
+        dup = el["label"].lower() in TEXTISH and any(
+            j != i and o["label"].lower() in CONTAINERS and inside(el["box"], o["box"]) > 0.78
+            and area(o["box"]) > area(el["box"]) * 1.15
+            for j, o in enumerate(els)
+        )
+        if not dup:
+            kept.append(el)
+    return kept
 
 
 def prompt_for_block(spec: ComboSpec, label: str) -> str:
@@ -31,7 +65,7 @@ def prompt_for_block(spec: ComboSpec, label: str) -> str:
     if "formula" in low:
         return "Formula Recognition:"
     if "chart" in low:
-        return "Chart Recognition:"
+        return str(spec.knobs.get("chart_task", "Chart Recognition:"))
     if "seal" in low:
         return "Seal Recognition:"
     return "OCR:"
@@ -49,19 +83,24 @@ def run_page(
     stages: list[str] = []
     if combo.dla != "none":
         els, dla_ms = dla.detect(img, threshold=float(combo.knobs.get("dla_threshold", 0.45)))
+        els = filter_blocks(els, combo.knobs)
         stages.append(f"dla:{combo.dla}")
         parts: list[str] = []
         tot_tok = 0
+        max_call = 0
         peak_rams: list[float] = []
         pad = int(combo.knobs.get("pad", 8))
+        chart_pad_top = int(combo.knobs.get("chart_pad_top", pad))
         for el in els:
-            crop = rectify_crop(img, el, combo.rectify, pad=pad)
+            pt = chart_pad_top if el["label"].lower() == "chart" else pad
+            crop = rectify_crop(img, el, combo.rectify, pad=pad, pad_top=pt)
             stages.append(f"crop:{combo.rectify if combo.rectify == 'quad' and el.get('polygon') else 'bbox'}")
             out = reader.read_image(crop, prompt_for_block(combo, el["label"]), page=page)
             stages.append("read")
             if out["text"]:
                 parts.append(out["text"])
             tot_tok += int(out["gen_tokens"])
+            max_call = max(max_call, int(out["gen_tokens"]))
             if out["peak_ram_gb"] is not None:
                 peak_rams.append(float(out["peak_ram_gb"]))
         elapsed = round(time.perf_counter() - t_all, 2)
@@ -73,6 +112,7 @@ def run_page(
             "gen_tps": round(tot_tok / max(elapsed, 1e-6), 1),
             "peak_ram_gb": round(max(peak_rams), 2) if peak_rams else None,
             "blocks": len(els),
+            "max_call_tokens": max_call,
             "stages": stages,
         }
     out = reader.read_image(img, str(combo.knobs.get("prompt", "OCR:")), page=page)
@@ -84,5 +124,6 @@ def run_page(
         "gen_tps": float(out["gen_tps"]),
         "peak_ram_gb": out["peak_ram_gb"],
         "blocks": 1,
+        "max_call_tokens": int(out["gen_tokens"]),
         "stages": ["read"],
     }

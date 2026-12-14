@@ -21,7 +21,7 @@ BUILTIN_PRESETS: dict[str, ComboSpec] = {
         rectify="quad",
         adapter="mlx_vlm",
         model_id="mlx-community/PaddleOCR-VL-1.8-8bit",
-        knobs={"max_side": 1500, "max_tokens": 1200, "pad": 8},
+        knobs={"max_side": 1500, "max_tokens": 1536, "pad": 8, "chart_task": "OCR:", "chart_pad_top": 34},
     ),
     "paddle_bbox": ComboSpec(
         id="paddle_bbox",
@@ -30,7 +30,7 @@ BUILTIN_PRESETS: dict[str, ComboSpec] = {
         rectify="bbox",
         adapter="mlx_vlm",
         model_id="mlx-community/PaddleOCR-VL-1.8-8bit",
-        knobs={"max_side": 1500, "max_tokens": 1200, "pad": 8},
+        knobs={"max_side": 1500, "max_tokens": 1536, "pad": 8, "chart_task": "OCR:", "chart_pad_top": 34},
     ),
     "ppocr5_cpu": ComboSpec(
         id="ppocr5_cpu",

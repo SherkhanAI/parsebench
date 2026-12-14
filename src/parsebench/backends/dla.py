@@ -7,14 +7,16 @@ from typing import Any
 
 from PIL import Image
 
+# Картинки и рисунки (image/figure/picture) не отбрасываем здесь: в инфографике в них цифры.
+# Читать ли их, решает исполнитель (knob ocr_images).
 SKIP_LABELS = {
     "header", "footer", "number", "aside_text", "header_image", "footer_image",
-    "image", "figure", "page-header", "page-footer", "picture",
+    "page-header", "page-footer",
     "inline_formula", "formula_number",
 }
 
 
-def rectify_crop(img: Image.Image, el: dict[str, Any], rectify: str, pad: int = 8) -> Image.Image:
+def rectify_crop(img: Image.Image, el: dict[str, Any], rectify: str, pad: int = 8, pad_top: int | None = None) -> Image.Image:
     """Crop a detected DLA block either via axis-aligned BBox or 4-point Quad Homography."""
     W, H = img.size
     poly = el.get("polygon")
@@ -51,7 +53,7 @@ def rectify_crop(img: Image.Image, el: dict[str, Any], rectify: str, pad: int = 
 
     x0, y0, x1, y1 = el["box"]
     cx0 = max(0, int(x0 - pad))
-    cy0 = max(0, int(y0 - pad))
+    cy0 = max(0, int(y0 - (pad if pad_top is None else pad_top)))
     cx1 = min(W, int(x1 + pad))
     cy1 = min(H, int(y1 + pad))
     return img.crop((cx0, cy0, max(cx0 + 16, cx1), max(cy0 + 16, cy1)))

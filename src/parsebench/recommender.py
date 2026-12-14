@@ -31,7 +31,7 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "requires_local_mlx": True,
         "requires_dla": True,
         "requires_quad": True,
-        "role_ru": "#1 по скорости и цифрам (96.9% Num-F1), выпрямляет кривые фото, выдаёт bbox",
+        "role_ru": "Разметка PP-DocLayoutV4 + PaddleOCR-VL по блокам, выпрямление Quad; bench_ab: 84.4, цифры 95.5%, 7.4 с/стр. Выигрыша от Quad над BBox пока не измерено",
     },
     "paddle_bbox": {
         "min_ram_gb": 8.0,
@@ -45,7 +45,7 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "requires_local_mlx": True,
         "requires_dla": True,
         "requires_quad": False,
-        "role_ru": "DLA по прямоугольникам (для A/B-сравнения с Quad на сканах)",
+        "role_ru": "Разметка PP-DocLayoutV4 + PaddleOCR-VL по прямоугольным блокам; bench_ab: 85.2, цифры 96.2%, 7.5 с/стр",
     },
     "ppocr5_cpu": {
         "min_ram_gb": 2.0,
@@ -60,7 +60,7 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "requires_onnx": True,
         "requires_dla": False,
         "requires_quad": False,
-        "role_ru": "CPU без GPU на любой ОС, 13 MB весов: лучшие цифры (98%) и казахские буквы (99%) на bench_ab; слабее в порядке чтения таблиц",
+        "role_ru": "CPU без GPU на любой ОС, 13 MB весов; bench_ab: 84.4, лучшие цифры (97.7%) и казахские буквы (98.8%), 1.3 с/стр; слабее в порядке чтения таблиц",
     },
     "paddle_whole": {
         "min_ram_gb": 8.0,
@@ -88,7 +88,7 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "requires_local_mlx": True,
         "requires_dla": False,
         "requires_quad": False,
-        "role_ru": "#1 по казахским буквам (96.9% KK-F1), сильный end-to-end VLM на таблицах",
+        "role_ru": "Сильнейший по итогу на bench_ab (87.8; цифры 96.5%, буквы 96.6%), но 27 с/стр и 4.4 GB RAM",
     },
     "granite_500m": {
         "min_ram_gb": 6.0,
@@ -696,7 +696,7 @@ def recommend_configuration(
     if needs_kk:
         notes.append("Включена проверка 9 казахских букв (ә, ғ, қ, ң, ө, ұ, ү, һ, і) — англо-китайские парсеры (TeleOCR) не рекомендуются.")
     if intents["is_scan_photo"] and has_quad:
-        notes.append("Активирован режим PP-DocLayoutV4 + Quad Homography (cv2.warpPerspective) для выпрямления перекошенных сканов.")
+        notes.append("Для перекошенных фото включено выпрямление блоков Quad; на текущем bench_ab его выигрыш над BBox не измерен — сравните оба на своих документах.")
     if hw.disk_free_gb > 0 and hw.disk_free_gb < 15.0:
         notes.append(f"Свободно всего {hw.disk_free_gb:.1f} GB на диске — избегайте скачивания тяжёлых 12B весов.")
 

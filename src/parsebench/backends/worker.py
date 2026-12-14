@@ -42,6 +42,7 @@ def run_combo_job(work_dir: Path, combo: ComboSpec, languages: list[str], force:
             res = run_page(img, combo, dla, reader, page=page)
             full_text, elapsed, dla_ms = res["text"], res["elapsed_s"], res["dla_ms"]
             tot_tok, tps, peak_ram, blocks_n = res["gen_tokens"], res["gen_tps"], res["peak_ram_gb"], res["blocks"]
+            max_call = res["max_call_tokens"]
 
             scores = score_against_gt(full_text, page.gt_text, languages) if page.gt_text else score_against_gt("", "", languages)
             if not page.gt_text:
@@ -51,7 +52,7 @@ def run_combo_job(work_dir: Path, combo: ComboSpec, languages: list[str], force:
                 full_text,
                 page,
                 languages,
-                gen_tokens=tot_tok,
+                gen_tokens=max_call,  # обрезка — когда один вызов упёрся в лимит, а не сумма по блокам
                 max_tokens=int(combo.knobs.get("max_tokens", 2600)),
             )
             rec = RunRecord(
@@ -63,6 +64,7 @@ def run_combo_job(work_dir: Path, combo: ComboSpec, languages: list[str], force:
                 elapsed_s=elapsed,
                 dla_ms=dla_ms,
                 gen_tokens=tot_tok,
+                max_call_tokens=max_call,
                 gen_tps=tps,
                 peak_ram_gb=peak_ram,
                 blocks_count=blocks_n,

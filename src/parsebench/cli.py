@@ -192,7 +192,8 @@ def _rescore(rec: RunRecord, page: PageMeta, combo: ComboSpec, languages: list[s
     if scores is None:
         scores = score_against_gt("", "", languages).model_copy(update={
             "composite": None, "one_minus_ned": None, "token_f1": None, "num_f1": None, "diacritic_f1": None})
-    health = evaluate_zero_label(rec.text, page, languages, gen_tokens=rec.gen_tokens,
+    health = evaluate_zero_label(rec.text, page, languages,
+                                 gen_tokens=rec.max_call_tokens if rec.max_call_tokens is not None else rec.gen_tokens,
                                  max_tokens=int(combo.knobs.get("max_tokens", 2600)))
     return rec.model_copy(update={"scores": scores, "health": health})
 
