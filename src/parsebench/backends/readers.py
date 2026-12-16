@@ -200,7 +200,8 @@ class CpuOcrReader(BaseReader):
 
         if CpuOcrReader._engine is None:
             k = self.spec.knobs
-            CpuOcrReader._engine = CpuOCR(threads=k.get("threads"), det_limit=int(k.get("det_limit", 1280)))
+            CpuOcrReader._engine = CpuOCR(threads=k.get("threads"), det_limit=int(k.get("det_limit", 1280)),
+                                           min_side=int(k.get("min_side", 2000)))
         res = CpuOcrReader._engine.read_page(img)
         try:
             import resource

@@ -49,7 +49,7 @@ def _session(path: Path, threads: int | None):
 
 class CpuOCR:
     def __init__(self, det: str = "det_mobile", rec: str = "rec_cyrillic", threads: int | None = None,
-                 det_limit: int = 1280, box_thresh: float = 0.5, unclip: float = 1.6) -> None:
+                 det_limit: int = 1280, box_thresh: float = 0.5, unclip: float = 1.6, min_side: int = 2000) -> None:
         import yaml
 
         det_dir, rec_dir = _model_dir(det), _model_dir(rec)
@@ -58,14 +58,14 @@ class CpuOCR:
         cfg = yaml.safe_load((rec_dir / "inference.yml").read_text(encoding="utf-8"))
         chars = [str(c) for c in cfg["PostProcess"]["character_dict"]]
         self.chars = ["<blank>"] + chars + [" "]
-        self.det_limit, self.box_thresh, self.unclip = det_limit, box_thresh, unclip
+        self.det_limit, self.box_thresh, self.unclip, self.min_side = det_limit, box_thresh, unclip, min_side
 
     # ── детектор строк (DB) ────────────────────────────────────────────────
-    def detect(self, rgb: np.ndarray) -> list[np.ndarray]:
+    def detect(self, rgb: np.ndarray, det_limit: int | None = None) -> list[np.ndarray]:
         import cv2
 
         h, w = rgb.shape[:2]
-        scale = min(1.0, self.det_limit / max(h, w))
+        scale = min(1.0, (det_limit or self.det_limit) / max(h, w))
         nh, nw = max(32, int(round(h * scale / 32)) * 32), max(32, int(round(w * scale / 32)) * 32)
         x = cv2.resize(rgb, (nw, nh)).astype(np.float32)[:, :, ::-1] / 255.0  # модель обучена на BGR
         x = (x - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]
@@ -125,8 +125,16 @@ class CpuOCR:
     # ── страница целиком ───────────────────────────────────────────────────
     def read_page(self, img: Image.Image) -> dict[str, Any]:
         t0 = time.perf_counter()
-        rgb = np.array(img.convert("RGB"))
-        boxes = self.detect(rgb)
+        img = img.convert("RGB")
+        det_limit = self.det_limit
+        if self.min_side and max(img.size) < self.min_side:
+            # Маленькие кадры (фото/скрины 450–1000 px) увеличиваем: иначе строки на входе детектора
+            # слишком мелкие. bench_v2, 12 реальных KZ-документов: итог 71.3 -> 77.8, каз. буквы 62.6 -> 76.5.
+            k = self.min_side / max(img.size)
+            img = img.resize((round(img.width * k), round(img.height * k)), Image.Resampling.LANCZOS)
+            det_limit = max(det_limit, max(img.size))
+        rgb = np.array(img)
+        boxes = self.detect(rgb, det_limit)
         crops = [_crop(rgb, b) for b in boxes]
         res = self.recognize(crops) if crops else []
         items = [(b, t, c) for b, (t, c) in zip(boxes, res) if t.strip() and c >= 0.5]

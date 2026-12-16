@@ -39,7 +39,7 @@ BUILTIN_PRESETS: dict[str, ComboSpec] = {
         rectify="none",
         adapter="onnx_cpu",
         model_id="PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx",
-        knobs={"det_limit": 1280},
+        knobs={"det_limit": 1280, "min_side": 2000},
     ),
     "paddle_whole": ComboSpec(
         id="paddle_whole",
