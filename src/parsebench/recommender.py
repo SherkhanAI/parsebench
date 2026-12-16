@@ -253,9 +253,9 @@ def _extract_intents(query: str, hw: HardwareProfile, ram_override_gb: float | N
 
     # 2. Бюджет времени (сек/стр)
     max_latency: float | None = None
-    m_lat = re.search(r"(?:до|<|<=|быстрее|under|max)\s*(\d{1,3})\s*(?:сек|с|s|sec)", q)
+    m_lat = re.search(r"(?:до|<=?|быстрее|не (?:больше|более|дольше)|under|max)\s*(\d{1,3}(?:[.,]\d+)?)\s*(?:сек|с(?!\w)|s\b|sec)", q)
     if m_lat:
-        max_latency = float(m_lat.group(1))
+        max_latency = float(m_lat.group(1).replace(",", ".")) or None
 
     # 3. Языки (латинские коды — только целым словом: "en" не должен ловиться внутри "parse english")
     langs: list[str] = []
@@ -327,7 +327,7 @@ def _extract_intents(query: str, hw: HardwareProfile, ram_override_gb: float | N
 
     # 6. Страницы / DPI
     sample_pages = 4
-    m_pages = re.search(r"(\d{1,2})\s*(?:стр|page|pages)", q)
+    m_pages = re.search(r"\b(\d+)\s*(?:стр|page|бет)", q)
     if m_pages:
         sample_pages = max(1, min(16, int(m_pages.group(1))))
         found.add("sample_pages")
@@ -500,12 +500,16 @@ def _apply_model(intents: dict[str, Any], from_text: set[str], query: str, keep_
 
     pred = load().predict(query)
     used: set[str] = set()
-    intents["languages"] = pred["languages"]
-    used.add("languages")
+    if not set(intents["languages"]).intersection({"tr", "uz"}):
+        intents["languages"] = pred["languages"]
+        used.add("languages")
     if pred["docs"] != "general" or "docs" not in from_text:
         intents["is_scan_photo"] = pred["docs"] == "scanned"
         intents["is_financial"] = pred["docs"] == "financial"
         used.add("docs")
+    # Explicit emphasis outweighs an inferred preference.
+    keep_priority = keep_priority or bool(re.search(
+        r"\b(?:главное|приоритет|важн[аоы]?)\s*[-—:,]?\s*(?:точн|качеств|скорост|быстр)", query.casefold()))
     if not keep_priority and (pred["priority"] != "balanced" or "priority" not in from_text):
         if intents["max_latency_s"] is None:  # явный бюджет секунд — всегда «быстро»
             intents["want_fast"] = pred["priority"] == "fast"
@@ -609,7 +613,7 @@ def recommend_configuration(
         if meta.get("requires_onnx") and not hw.backends.get("onnx_cpu", False):
             return False, "не установлен onnxruntime (pip install onnxruntime opencv-python-headless)"
         if meta["requires_dla"] and not has_dla:
-            return False, "не установлены torch + transformers для PP-DocLayoutV4"
+            return False, "проверьте torch, torchvision и transformers для PP-DocLayoutV4"
         if meta["requires_quad"] and not has_quad:
             return False, "не установлен OpenCV (cv2) для выпрямления Quad Homography"
         if max_lat is not None and meta["est_sec_page"] > max_lat * 1.35:

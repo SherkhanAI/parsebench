@@ -76,15 +76,64 @@ _ru.OPTIONS_PANEL_TITLE = "Параметры"
 _ru.ARGUMENTS_PANEL_TITLE = "Аргументы"
 _ru.COMMANDS_PANEL_TITLE = "Команды"
 _ru.ERRORS_PANEL_TITLE = "Ошибка"
+_ru.DEFAULT_STRING = "[по умолчанию: {}]"
+_ru.REQUIRED_LONG_STRING = "[обязательно]"
+_ru.ABORTED_TEXT = "Прервано."
+
+# Строки, зашитые в Typer/Click по-английски, переводим в момент отрисовки справки
+_HELP_RU = {
+    "Show this message and exit.": "Показать эту справку и выйти.",
+    "Install completion for the current shell.": "Включить автодополнение по Tab в текущей оболочке.",
+    "Show completion for the current shell, to copy it or customize the installation.":
+        "Показать скрипт автодополнения (чтобы настроить вручную).",
+}
+_orig_param_help = _ru._get_parameter_help
+
+
+def _param_help_ru(*, param: Any, ctx: Any, markup_mode: Any) -> Any:
+    h = getattr(param, "help", None)
+    if h in _HELP_RU:
+        param.help = _HELP_RU[h]
+    return _orig_param_help(param=param, ctx=ctx, markup_mode=markup_mode)
+
+
+_ru._get_parameter_help = _param_help_ru
 
 _CTX = {"help_option_names": ["-h", "--help"]}
+
+# Группы в --help (идея rich-click / Higgsfield: команды по смыслу, а не одной простынёй)
+P_START, P_EVAL, P_DATA, P_EXPORT, P_LAB = "Начало", "Оценка", "Каталог и данные", "Экспорт", "Исследования"
+O_DOCS, O_MODELS, O_LIMITS, O_OUT = "Документы", "Модели", "Ограничения", "Вывод"
+LANGS = ("ru", "kk", "en", "tr", "uz")
+
+
+def _split_last(incomplete: str) -> tuple[str, str]:
+    """Для списков через запятую: 'ru,k' -> ('ru,', 'k')."""
+    head, _, last = incomplete.rpartition(",")
+    return (head + "," if head else ""), last
+
+
+def _complete_combos(incomplete: str) -> list[tuple[str, str]]:
+    head, last = _split_last(incomplete)
+    return [(head + k, v.label) for k, v in BUILTIN_PRESETS.items() if k.startswith(last)]
+
+
+def _complete_workflows(incomplete: str) -> list[tuple[str, str]]:
+    return [(k, getattr(v, "title", "") or k) for k, v in BUILTIN_WORKFLOWS.items() if k.startswith(incomplete)]
+
+
+def _complete_langs(incomplete: str) -> list[str]:
+    head, last = _split_last(incomplete)
+    return [head + x for x in LANGS if x.startswith(last)]
 
 app = typer.Typer(
     name="parsebench",
     help="Интерактивный и agent-native CLI для подбора и A/B-оценки моделей парсинга документов.",
     rich_markup_mode="rich",
-    add_completion=False,
+    add_completion=True,
     context_settings=_CTX,
+    epilog="Примеры:  [bold]parsebench[/] (Textual)  ·  [bold]parsebench recommend \"сканы на казахском\"[/]  ·  "
+           "[bold]parsebench eval run docs/ -c ppocr5_cpu,paddle_bbox[/]  ·  автодополнение: [bold]parsebench --install-completion[/]",
 )
 model_app = typer.Typer(context_settings=_CTX, help="Каталог встроенных OCR/VLM комбинаций и параметров.", no_args_is_help=True)
 workflow_app = typer.Typer(context_settings=_CTX, help="Готовые сценарии оценки (workflows).", no_args_is_help=True)
@@ -93,43 +142,63 @@ eval_app = typer.Typer(context_settings=_CTX, help="Запуск оценки к
 decide_app = typer.Typer(context_settings=_CTX, help="Decision-модели: разметка решений и бенч классификаторов (T3: роутинг OCR).", no_args_is_help=True)
 pipeline_app = typer.Typer(context_settings=_CTX, help="Экспорт победителя в готовый Python-код для продакшена.", no_args_is_help=True)
 
-app.add_typer(model_app, name="model")
-app.add_typer(workflow_app, name="workflow")
-app.add_typer(dataset_app, name="dataset")
-app.add_typer(eval_app, name="eval")
-app.add_typer(pipeline_app, name="pipeline")
-app.add_typer(decide_app, name="decide")
+app.add_typer(model_app, name="model", rich_help_panel=P_DATA)
+app.add_typer(workflow_app, name="workflow", rich_help_panel=P_DATA)
+app.add_typer(dataset_app, name="dataset", rich_help_panel=P_DATA)
+app.add_typer(eval_app, name="eval", rich_help_panel=P_EVAL)
+app.add_typer(pipeline_app, name="pipeline", rich_help_panel=P_EXPORT)
+app.add_typer(decide_app, name="decide", rich_help_panel=P_LAB)
 
 
 @app.callback(invoke_without_command=True)
 def main(
     ctx: typer.Context,
+    classic: bool = typer.Option(False, "--classic", help="Открыть классический пошаговый мастер."),
+    no_motion: bool = typer.Option(False, "--no-motion", help="Отключить анимацию стартового экрана."),
     version: bool = typer.Option(False, "--version", "-V", help="Показать версию и выйти.", is_eager=True),
+    no_color: bool = typer.Option(False, "--no-color", help="Без цвета (также уважается переменная NO_COLOR)."),
 ) -> None:
-    """Запускает интерактивный русскоязычный мастер при вызове без подкоманд."""
+    """Открывает Textual только при интерактивном вызове без подкоманд."""
+    if no_color:
+        import os
+
+        os.environ["NO_COLOR"] = "1"  # подпроцессы моделей и второй консоли (stderr) тоже без цвета
+        console.no_color = True
     if version:
         console.print(f"[bold {ORANGE}]parsebench[/] [bold {CREAM}]v{__version__}[/]")
         raise typer.Exit()
-    if ctx.invoked_subcommand is None:
-        hw = profile_hardware()
-        if sys.stdin.isatty() and sys.stdout.isatty():
-            from parsebench.wizard import run_interactive_wizard
+    if ctx.invoked_subcommand is not None:
+        return
+    if not _interactive():
+        render_banner(compact=True)
+        render_hardware_line(profile_hardware().model_dump())
+        gap()
+        command_hint("Неинтерактивный режим. Справка по командам:", "parsebench --help")
+        return
+    if classic:
+        from parsebench.wizard import run_interactive_wizard
 
-            try:
-                run_interactive_wizard(
-                    hw=hw,
-                    run_eval_fn=eval_run,
-                    export_fn=pipeline_export,
-                    doctor_fn=doctor,
-                )
-            except KeyboardInterrupt:
-                gap()
-                console.print(f"[{STONE}]Отменено пользователем.[/]")
-        else:
-            render_banner(compact=True)
-            render_hardware_line(hw.model_dump())
+        try:
+            run_interactive_wizard(
+                hw=profile_hardware(), run_eval_fn=eval_run,
+                export_fn=pipeline_export, doctor_fn=doctor,
+            )
+        except KeyboardInterrupt:
             gap()
-            command_hint("Неинтерактивный режим. Справка по командам:", "parsebench --help")
+            console.print(f"[{STONE}]Отменено пользователем.[/]")
+        return
+    _open_arena(None, no_motion)
+
+
+def _interactive() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _open_arena(path: Path | None, no_motion: bool) -> None:
+    # Keep imports lazy so JSON commands and shell completion avoid TUI startup.
+    from parsebench.tui import Arena
+
+    Arena(path, motion=not no_motion).run()
 
 
 def _emit_json(data: Any) -> None:
@@ -234,7 +303,11 @@ def _summarize_runs(
             rp = cdir / f"{m.page_id}.json"
             if rp.exists():
                 rec = RunRecord.model_validate_json(rp.read_text(encoding="utf-8"))
-                if rec.status == "ok" and rec.page_sha256 == m.image_sha256:
+                # A previous run in this directory may have used different inputs or knobs.
+                if (rec.page_id != m.page_id or rec.page_sha256 != m.image_sha256
+                        or rec.combo_id != c.id or rec.combo_hash.partition("-x")[0] != c.cache_hash()):
+                    continue
+                if rec.status == "ok":
                     rec = _rescore(rec, m, c, languages)
                 records.append(rec)
 
@@ -318,7 +391,18 @@ def _summarize_runs(
 
 # ── Базовые команды: doctor, recommend, init ─────────────────────────────────
 
-@app.command()
+@app.command(rich_help_panel=P_START)
+def tui(
+    path: Path | None = typer.Argument(None, help="Документ, папка документов или папка прогона"),
+    no_motion: bool = typer.Option(False, "--no-motion", help="Отключить анимацию, сохранить счётчики."),
+) -> None:
+    """Открыть интерактивную арену OCR в терминале."""
+    if not _interactive():
+        fail("Для арены нужен интерактивный терминал.", "Для скриптов используйте parsebench eval report --json.")
+    _open_arena(path, no_motion)
+
+
+@app.command(rich_help_panel=P_START)
 def doctor(
     as_json: bool = typer.Option(False, "--json", help="Чистый JSON для AI-агентов"),
 ) -> None:
@@ -330,10 +414,10 @@ def doctor(
     render_doctor_table(hw.model_dump())
 
 
-@app.command()
+@app.command(rich_help_panel=P_START)
 def recommend(
     query: str = typer.Argument("", help="Задача своими словами, напр. 'сканы на казахском, до 10 сек'"),
-    lang: str | None = typer.Option(None, "--lang", help="Языки документов через запятую: ru,kk,en,tr,uz"),
+    lang: str | None = typer.Option(None, "--lang", help="Языки документов через запятую: ru,kk,en,tr,uz", autocompletion=_complete_langs),
     docs: str | None = typer.Option(None, "--docs", help="financial | scanned | general"),
     priority: str | None = typer.Option(None, "--priority", help="fast | accuracy | balanced"),
     where: str | None = typer.Option(None, "--where", help="local (данные не уходят наружу) | cloud | any"),
@@ -396,7 +480,7 @@ def recommend(
         command_hint("Быстрый запуск:", f"parsebench eval run <документ> --combos {combo_arg} --lang {','.join(plan.languages)}")
 
 
-@app.command()
+@app.command(rich_help_panel=P_START)
 def init(
     out: Path = typer.Option(Path("parsebench.yaml"), "--out", "-o", help="Путь к файлу конфигурации"),
     lang: str = typer.Option("ru,kk", "--lang", help="Целевые языки через запятую, напр. ru,kk"),
@@ -479,7 +563,7 @@ def workflow_get(
 
 @dataset_app.command("inspect")
 def dataset_inspect(
-    path: Path | None = typer.Argument(None, help="PDF, картинка или папка (если не указать — откроется выбор)"),
+    path: Path | None = typer.Argument(None, help="PDF, картинка или папка (если не указать — откроется выбор)", rich_help_panel=O_DOCS),
     out: Path = typer.Option(Path(".parsebench"), "--out", "-o", help="Рабочая папка результатов"),
     sample: int = typer.Option(6, "--sample", "-n", help="Сколько самых сложных страниц отобрать"),
     dpi: int = typer.Option(150, "--dpi", help="DPI рендеринга PDF (рекомендуется 150-200)"),
@@ -504,21 +588,28 @@ def dataset_inspect(
 @eval_app.command("run")
 def eval_run(
     path: Path | None = typer.Argument(None, help="PDF, картинка или папка (если не указать — откроется выбор)"),
-    workflow: str | None = typer.Option(None, "--workflow", "-w", help="Готовый сценарий (`parsebench workflow list`)"),
-    combos: str | None = typer.Option(None, "--combos", "-c", help="ID комбинаций через запятую"),
-    config: Path | None = typer.Option(None, "--config", help="Путь к parsebench.yaml"),
-    out: Path = typer.Option(Path(".parsebench"), "--out", "-o", help="Папка результатов"),
-    lang: str | None = typer.Option(None, "--lang", help="Целевые языки, напр. ru,kk"),
-    sample: int | None = typer.Option(None, "--sample", "-n", help="Число отбираемых страниц"),
-    pages: str | None = typer.Option(None, "--pages", help="Конкретные страницы PDF, напр. 13,148"),
-    dpi: int | None = typer.Option(None, "--dpi", help="DPI рендеринга PDF [по умолчанию 150]"),
-    max_latency: float | None = typer.Option(None, "--max-latency", help="Лимит времени (с/стр)"),
-    min_num_f1: float | None = typer.Option(None, "--min-num-f1", help="Мин. точность цифр Num-F1 (%)"),
-    force: bool = typer.Option(False, "--force", help="Игнорировать кэш и пересчитать заново"),
-    open_report: bool = typer.Option(False, "--open", help="Открыть HTML A/B-арену в браузере"),
-    as_json: bool = typer.Option(False, "--json", help="Чистый JSON для агентов"),
+    lang: str | None = typer.Option(None, "--lang", help="Целевые языки, напр. ru,kk", rich_help_panel=O_DOCS, autocompletion=_complete_langs),
+    sample: int | None = typer.Option(None, "--sample", "-n", help="Число отбираемых страниц", rich_help_panel=O_DOCS),
+    pages: str | None = typer.Option(None, "--pages", help="Конкретные страницы PDF, напр. 13,148", rich_help_panel=O_DOCS),
+    dpi: int | None = typer.Option(None, "--dpi", help="DPI рендеринга PDF [по умолчанию 150]", rich_help_panel=O_DOCS),
+    workflow: str | None = typer.Option(None, "--workflow", "-w", help="Готовый сценарий (`parsebench workflow list`)", rich_help_panel=O_MODELS, autocompletion=_complete_workflows),
+    combos: str | None = typer.Option(None, "--combos", "-c", help="ID комбинаций через запятую (Tab — подсказка)", rich_help_panel=O_MODELS, autocompletion=_complete_combos),
+    config: Path | None = typer.Option(None, "--config", help="Путь к parsebench.yaml", rich_help_panel=O_MODELS),
+    max_latency: float | None = typer.Option(None, "--max-latency", help="Лимит времени (с/стр)", rich_help_panel=O_LIMITS),
+    min_num_f1: float | None = typer.Option(None, "--min-num-f1", help="Мин. точность цифр Num-F1 (%)", rich_help_panel=O_LIMITS),
+    out: Path = typer.Option(Path(".parsebench"), "--out", "-o", help="Папка результатов", rich_help_panel=O_OUT),
+    force: bool = typer.Option(False, "--force", help="Игнорировать кэш и пересчитать заново", rich_help_panel=O_OUT),
+    open_report: bool = typer.Option(False, "--open", help="Открыть HTML A/B-арену в браузере", rich_help_panel=O_OUT),
+    as_json: bool = typer.Option(False, "--json", help="Чистый JSON для агентов", rich_help_panel=O_OUT),
 ) -> None:
-    """Прогнать комбинации в изолированных подпроцессах, посчитать метрики и собрать HTML-арену."""
+    """Прогнать комбинации в изолированных подпроцессах, посчитать метрики и собрать HTML-арену.
+
+    Примеры:
+
+      parsebench eval run docs/ -c ppocr5_cpu,paddle_bbox -n 8
+
+      parsebench eval run report.pdf --pages 13,148 --lang ru,kk --max-latency 10
+    """
     doc_path = _resolve_doc_path(path, as_json=as_json)
     out.mkdir(parents=True, exist_ok=True)
     wf = BUILTIN_WORKFLOWS.get(workflow) if workflow else None

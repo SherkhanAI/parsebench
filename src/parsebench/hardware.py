@@ -165,7 +165,7 @@ def profile_hardware() -> HardwareProfile:
     backends = {
         "mlx": _has_mod("mlx_vlm"),
         "mlx_lm": _has_mod("mlx_lm"),
-        "torch_dla": _has_mod("torch") and _has_mod("transformers"),
+        "torch_dla": all(_has_mod(name) for name in ("torch", "torchvision", "transformers")),
         "opencv_quad": _has_mod("cv2"),
         "onnx_cpu": _has_mod("onnxruntime") and _has_mod("cv2"),
         "openai_compat_api": _has_mod("httpx"),

@@ -81,3 +81,13 @@ def test_model_catches_indirect_local(hw):
 def test_regex_only_mode(hw):
     p = recommend_configuration(hw, "сканы на казахском", use_model=False)
     assert p.engine == "rules" and p.intents["languages"] == ["kk"]
+
+
+def test_limits_and_emphasis_in_natural_queries(hw):
+    p = _i(hw, "Сканы на казахском, главное точность, без облака")
+    assert p.intents["priority"] == "accuracy"
+    assert _i(hw, "не больше 3,5 секунд на страницу").max_latency_s == 3.5
+    p = _i(hw, "до 5 страниц")
+    assert p.sample_pages == 5 and p.max_latency_s is None
+    assert _i(hw, "100 страниц").sample_pages == 16
+    assert "tr" in _i(hw, "турецкие сканы").languages

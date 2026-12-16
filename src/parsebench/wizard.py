@@ -10,7 +10,7 @@ from typing import Any
 import questionary
 from questionary import Choice, Style
 
-from parsebench.docinput import DocInputError, check_input, describe, is_work_dir, normalize_path
+from parsebench.docinput import CONVERTIBLE_EXTS, DOC_EXTS, DocInputError, check_input, describe, is_work_dir, normalize_path
 from parsebench.hardware import HardwareProfile
 from parsebench.presets import BUILTIN_PRESETS, GENERAL_PROMPT
 from parsebench.recommender import RecommendationPlan, recommend_configuration, save_plan_to_yaml
@@ -169,6 +169,14 @@ def _short(name: str, width: int = 34) -> str:
     return name if len(name) <= width else name[: width // 2 - 1] + "…" + name[-(width // 2):]
 
 
+def _doc_path_filter(path: str) -> bool:
+    """Tab-подсказка пути: только папки и поддерживаемые документы, без скрытых файлов."""
+    p = Path(path)
+    if p.name.startswith("."):
+        return False
+    return p.is_dir() or p.suffix.lower() in DOC_EXTS | CONVERTIBLE_EXTS
+
+
 def pick_document_interactive(cwd: Path | None = None) -> Path | None:
     """Выбрать PDF, картинку или папку без ручного ввода пути."""
     base = (cwd or Path.cwd()).resolve()
@@ -218,7 +226,11 @@ def pick_document_interactive(cwd: Path | None = None) -> Path | None:
         return browse_directory_interactive(base)
     if kind == "MANUAL":
         while True:
-            raw = q.path("Путь к PDF / картинке / папке (можно перетащить файл в окно терминала):", style=WIZARD_STYLE).ask()
+            raw = q.path(
+                "Путь к PDF / картинке / папке (Tab — подсказка, можно перетащить файл в окно):",
+                style=WIZARD_STYLE,
+                file_filter=_doc_path_filter,
+            ).ask()
             if not raw:
                 return None
             try:

@@ -3,7 +3,7 @@
 > Terminal & agent-native CLI optimizer for **Document Parsing** (`DLA × Rectification × OCR/VLM × Vision-Token Knobs`) — built with `<noun> <verb> --json` ergonomics inspired by `higgsfield-ai/cli`.
 
 ```text
-   ____   _    ____  ____  _____  ____  _____ _   _  ____ _   _   v0.3.0
+   ____   _    ____  ____  _____  ____  _____ _   _  ____ _   _   v0.4.0
   |  _ \ / \  |  _ \/ ___|| ____|| __ )| ____| \ | |/ ___| | | |
   | |_) / _ \ | |_) \___ \|  _|  |  _ \|  _| |  \| | |   | |_| |
   |  __/ ___ \|  _ < ___) | |___ | |_) | |___| |\  | |___|  _  |
@@ -18,41 +18,51 @@ Benchmark combinations on **your own private PDFs or scans** locally (Apple Sili
 
 ## Install Globally
 
-### macOS / Linux — one-line curl
+### Install this branch with uv
+
+The Textual interface and local CPU engine are included. The installer uses the
+public `feat/t1-intent-model` branch until these changes land on `main`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/SherkhanAI/parsebench/main/install.sh | sh
+uv tool install "git+https://github.com/SherkhanAI/parsebench.git@feat/t1-intent-model"
+parsebench
 ```
 
-### `uv` (recommended)
+For Apple Silicon with MLX, layout detection and the optional API adapter, use
+this command instead. Use `--force` to replace an existing installation.
 
 ```bash
-# Light core (installs in ~2 seconds)
-uv tool install git+https://github.com/SherkhanAI/parsebench
-
-# With Apple Silicon MLX + DLA + OpenCV Quad + Vision API backends:
-uv tool install "parsebench[mlx,torch,cv,api] @ git+https://github.com/SherkhanAI/parsebench"
+uv tool install --python 3.12 "parsebench[all] @ git+https://github.com/SherkhanAI/parsebench.git@feat/t1-intent-model"
 ```
 
-### `pip`
+### macOS / Linux
 
 ```bash
-pip install "git+https://github.com/SherkhanAI/parsebench"
+curl -fsSL https://raw.githubusercontent.com/SherkhanAI/parsebench/feat/t1-intent-model/install.sh | PARSEBENCH_REF=feat/t1-intent-model sh
+```
+
+### pip
+
+```bash
+python -m pip install "git+https://github.com/SherkhanAI/parsebench.git@feat/t1-intent-model"
 ```
 
 ---
 
 ## Quickstart
 
-### Zero-Typing Interactive Mode (Russian UI + Hardware Auto-Recommender)
+### Interactive mode
 
-Just run `parsebench`:
-- Automatically profiles your machine (**Chip, CPU cores, RAM, GPU/VRAM, free disk, cached HF weights**);
-- Recommends the optimal OCR/VLM combinations for your hardware & optional natural-language request (or lets you build a custom `parsebench.yaml` with your own HF/API model);
-- Pick PDFs/images via **macOS Finder**, arrow-key folder browser, or nearby auto-discovery — zero path typing!
+Run `parsebench` in a terminal and describe the documents in your own words.
+Review the suggested pipelines, select a document, then confirm to start OCR.
+To use the previous step-by-step wizard with Finder and manual configuration,
+run `parsebench --classic`. Piped output and JSON commands stay non-interactive.
 
 ```bash
 parsebench
+parsebench --no-motion
+parsebench tui ./docs
+parsebench --classic
 ```
 
 Or run the hardware-aware recommender directly from the CLI:
@@ -157,3 +167,62 @@ Apple M5, все модели через `parsebench eval run` с одним о�
 | `granite_500m` (MLX) | 79.8 | 85.4 | 93.4 | 13.1 | — |
 
 Слабое место — порядок чтения таблиц и многоколоночных страниц (1−NED). Пиковая память ~0.9 GB.
+
+
+## Автодополнение и вывод без цвета
+
+```bash
+parsebench --install-completion        # Tab дополняет команды, --combos, --workflow, --lang
+parsebench eval run docs/ -c ppocr5_cpu,pa<Tab>   # → paddle_bbox / paddle_quad / paddle_whole
+parsebench --no-color eval run docs/   # или NO_COLOR=1 — для логов и CI
+```
+
+Правила оформления CLI — в [DESIGN.md](DESIGN.md).
+
+## Подбор по описанию задачи и интерактивная арена OCR
+
+Из корня репозитория можно запустить арену в отдельном окружении с Textual.
+
+```bash
+uv run --locked --no-editable parsebench
+uv run --locked --no-editable parsebench tui ./docs
+uv run --locked --no-editable parsebench tui .parsebench
+```
+
+Для установки из исходников через pip используйте `python -m pip install .`.
+На Apple Silicon для сравнения с MLX и PP-DocLayoutV4 установите `".[mlx,torch]"`.
+Команда `parsebench` открывает Textual. Классический мастер доступен через `parsebench --classic`.
+
+**Сначала опишите задачу.** Например, «Сканы на русском и казахском, качество важнее скорости».
+Tab подставляет следующий пример. Локальная модель T1 и правила разбирают запрос.
+По параметрам задачи и профилю компьютера арена предлагает до трёх локальных
+вариантов. Оценки времени и памяти взяты из каталога. Схема показывает этапы
+выделенной модели. При первом подборе Tab сразу открывает план.
+Анимацию можно отключить через `parsebench --no-motion` или
+`PARSEBENCH_REDUCE_MOTION=1`. Время и число готовых страниц останутся видны.
+
+**Проверьте план.** Стрелки ↑ ↓ меняют схему, E возвращает к описанию, пробел
+включает и выключает модель. Клавиши `+` и `-` задают размер выборки от 1 до 16 страниц.
+Enter открывает выбор документа, ещё одно подтверждение запускает проверку.
+При запуске учитываются языки, DPI, лимит времени и порог Num-F1 из плана.
+Для порога Num-F1 нужен эталон. Без него модель не сможет пройти это ограничение.
+
+**Можно начать с файла.** Нажмите Ctrl+O, Enter в пустом поле или передайте путь
+в командной строке. Без описания используются RU и KK и выборка до трёх страниц.
+Новый прогон создаётся в `.parsebench/arena-*`. При первом использовании могут
+скачаться веса. Облачные OCR-сервисы в этом режиме отключены.
+
+**Просмотр.** Передайте папку с `manifest.json` и `combos.json` от `eval run`.
+Арена обновляет данные каждые две секунды и не записывает файлы в открытый прогон.
+До появления итогового `run.json` и всех результатов статус остаётся предварительным.
+Без эталона доступна диагностика Health. Точность в этом случае неизвестна.
+
+| Клавиши | Действие |
+|---|---|
+| ↑ ↓ | Выбрать модель |
+| ← → | Перейти к соседней странице |
+| W | Найти страницу с минимальным сводным баллом у выбранной модели |
+| S | Переключить таблицу между средними значениями и текущей страницей |
+| Enter | Открыть эталон и распознанный текст рядом |
+| Esc | Вернуться |
+| Q | Выйти. Для остановки своего активного прогона требуется повторное нажатие |

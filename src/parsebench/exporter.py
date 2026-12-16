@@ -16,7 +16,7 @@ def export_pipeline(combo: ComboSpec, out_dir: Path, metrics_summary: dict | Non
 
     reqs = ["pillow>=10.3.0", "pypdfium2>=4.30.0", "pydantic>=2.6"]
     if combo.dla != "none":
-        reqs += ["torch>=2.2.0", "transformers>=4.48.0"]
+        reqs += ["torch>=2.2.0", "torchvision", "transformers>=4.48.0"]
     if combo.rectify == "quad":
         reqs += ["opencv-python-headless>=4.9.0", "numpy>=1.26.0"]
     if combo.adapter == "mlx_vlm":
