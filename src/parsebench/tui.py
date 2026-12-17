@@ -17,6 +17,7 @@ from rich.style import Style
 from rich.table import Table
 from rich.console import Group
 from textual import events, work
+from textual.css.query import NoMatches
 from textual.app import App, ComposeResult
 from textual.containers import Vertical, VerticalScroll
 from textual.widgets import Input, Static
@@ -191,6 +192,12 @@ class Arena(App):
             self.frames.resume()
 
     def animate_stage(self):
+        try:
+            self.animate_frame()
+        except NoMatches:  # таймер успел сработать, пока приложение закрывается
+            self.frames.pause()
+
+    def animate_frame(self):
         elapsed = time.monotonic() - self.cue_start
         if self.busy:
             self.draw_header()
@@ -396,7 +403,10 @@ class Arena(App):
 
     def tick(self):
         if self.busy and not self.motion:
-            self.draw_header()
+            try:
+                self.draw_header()
+            except NoMatches:  # окно уже закрывается
+                pass
 
     def draw_header(self):
         width = min(self.size.width - 4, 100)

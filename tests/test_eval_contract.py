@@ -94,7 +94,8 @@ def test_export_runs_the_same_executor(doc, tmp_path):
     assert "from .dla import" in code and "parsebench." not in code.replace("parsebench_runtime", "").split('"""', 2)[2]
     img = Image.open(doc).convert("RGB")
     ref = run_page(img, combo, DLARunner(combo.dla), make_reader(combo))
-    res = subprocess.run([sys.executable, "-I", str(svc / "pipeline.py"), str(doc), "--trace"], capture_output=True, text=True)
+    res = subprocess.run([sys.executable, "-I", str(svc / "pipeline.py"), str(doc), "--trace"],
+                         capture_output=True, text=True, encoding="utf-8")
     assert res.returncode == 0, res.stderr
     assert json.loads(res.stderr.splitlines()[0])["stages"] == ref["stages"]
     assert res.stdout.split("\n", 1)[1].strip() == ref["text"].strip()

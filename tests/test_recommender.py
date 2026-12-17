@@ -31,6 +31,7 @@ def test_language_defaults_to_query_language(hw):
 
 
 def test_weak_kazakh_laptop(hw):
+    hw = hw.model_copy(update={"ram_gb": 24.0})  # «слабый ноутбук» без цифры → 8 GB, даже на раннере с 7 GB
     p = _i(hw, "Маған қазақша шот-фактураларды тану керек, ноутбук әлсіз")
     assert p.intents["ram_gb"] == 8.0 and p.intents["priority"] == "fast"
     assert p.intent_sources["ram_gb"] == "text"
