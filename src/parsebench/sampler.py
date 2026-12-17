@@ -76,10 +76,34 @@ def detect_scripts(txt: str) -> dict[str, int]:
     }
 
 
-def classify_page(gt_text: str | None, dirty_hits: int, dark_ratio: float) -> str:
+# Картинки занимают большую часть листа, а в текстовом слое почти ничего (колонтитул):
+# содержимое страницы — растр, слой не может быть эталоном.
+RASTER_COVER = 0.35
+RASTER_MAX_CHARS = 400
+
+
+def image_cover(page) -> float:
+    """Доля площади страницы PDF, занятая картинками (по рамкам объектов, без учёта перекрытий, ≤ 1)."""
+    import pypdfium2.raw as pdfium_c
+
+    try:
+        w, h = page.get_size()
+        area = max(w * h, 1.0)
+        total = 0.0
+        for obj in page.get_objects(filter=[pdfium_c.FPDF_PAGEOBJ_IMAGE], max_depth=3):
+            left, bottom, right, top = obj.get_bounds()
+            total += max(0.0, right - left) * max(0.0, top - bottom)
+        return min(1.0, total / area)
+    except Exception:
+        return 0.0
+
+
+def classify_page(gt_text: str | None, dirty_hits: int, dark_ratio: float, raster_cover: float = 0.0) -> str:
     """Classify page so dirty CMap or scanned pages don't poison reference GT scores."""
     if not gt_text or len(gt_text.strip()) < 40:
         return "scanned"
+    if raster_cover >= RASTER_COVER and len(gt_text.strip()) < RASTER_MAX_CHARS:
+        return "scanned"  # напр. отчётность KMG: таблица — картинка на пол-разворота, в слое только колонтитул
     ratio_dirty = dirty_hits / max(len(gt_text), 1)
     # High control-char density or PUA glyphs indicates broken CMap
     pua = sum(1 for c in gt_text if 0xE000 <= ord(c) <= 0xF8FF)
@@ -155,6 +179,7 @@ def inspect_documents(
                 page = doc[idx]
                 regions = marks.regions_for(idx + 1) if marks else []
                 full, dirty = clean_pdf_text(page.get_textpage().get_text_bounded())
+                raster = image_cover(page)
                 cleaned = full
                 if regions:  # эталон — только текст размеченной части страницы
                     cleaned, _ = clean_pdf_text(region_text(page, regions))
@@ -174,6 +199,7 @@ def inspect_documents(
                     "scripts": scripts,
                     "ref": ref,
                     "regions": regions,
+                    "raster": raster,
                 }))
             doc.close()
         else:
@@ -242,11 +268,11 @@ def inspect_documents(
         cleaned = item["cleaned"]
         if regions and item["kind"] == "pdf":
             # Тип страницы — по всему текстовому слою: короткий текст области не делает её «сканом»
-            ptype = classify_page(item["full"], item["dirty"], page_dark)
+            ptype = classify_page(item["full"], item["dirty"], page_dark, item.get("raster", 0.0))
             if ptype == "digital-clean" and not cleaned:
                 ptype = "scanned"  # в выделенной части нет текстового слоя (например, вставленная картинка)
         else:
-            ptype = classify_page(cleaned, item["dirty"], dark)
+            ptype = classify_page(cleaned, item["dirty"], dark, item.get("raster", 0.0))
         gt = cleaned if ptype == "digital-clean" else None
         gt_source = "pdf-text" if gt else None
         scripts = item["scripts"]

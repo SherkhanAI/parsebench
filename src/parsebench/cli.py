@@ -568,6 +568,27 @@ def workflow_get(
         console.print_json(data=w.model_dump())
 
 
+def _parse_pages(pages: str | None, doc_path: Path, as_json: bool) -> list[int] | None:
+    """--pages: «13,52» или «all» (все страницы одного PDF). None — страницы отберёт сэмплер."""
+    if not pages:
+        return None
+    if pages.strip().lower() == "all":
+        if not doc_path.is_file() or doc_path.suffix.lower() != ".pdf":
+            fail("Для --pages all нужен один PDF.", "Укажите файл PDF.", as_json=as_json)
+        import pypdfium2 as pdfium
+
+        try:
+            with pdfium.PdfDocument(str(doc_path)) as pdf:
+                return list(range(1, len(pdf) + 1))
+        except Exception as exc:
+            fail(f"Не удалось открыть PDF. {exc}", "Проверьте документ и защиту паролем.", as_json=as_json)
+    try:
+        return [int(x.strip()) for x in pages.split(",") if x.strip()]
+    except ValueError:
+        fail("Некорректный список страниц.", "Укажите --pages 1,3 или --pages all.", as_json=as_json)
+    return None
+
+
 # ── dataset inspect ──────────────────────────────────────────────────────────
 
 @dataset_app.command("inspect")
@@ -576,12 +597,14 @@ def dataset_inspect(
     out: Path = typer.Option(Path(".parsebench"), "--out", "-o", help="Рабочая папка результатов"),
     sample: int = typer.Option(6, "--sample", "-n", help="Сколько самых сложных страниц отобрать"),
     dpi: int = typer.Option(150, "--dpi", help="DPI рендеринга PDF (рекомендуется 150-200)"),
-    pages: str | None = typer.Option(None, "--pages", help="Конкретные страницы (с 1), напр. 13,52,148"),
+    pages: str | None = typer.Option(None, "--pages", help="Конкретные страницы (с 1), напр. 13,52,148, или all для всего PDF"),
     as_json: bool = typer.Option(False, "--json", help="Чистый JSON"),
 ) -> None:
     """Проанализировать документы и отобрать самые сложные страницы."""
     doc_path = _resolve_doc_path(path, as_json=as_json)
-    explicit = [int(x.strip()) for x in pages.split(",") if x.strip()] if pages else None
+    explicit = _parse_pages(pages, doc_path, as_json)
+    if explicit is not None:
+        sample = max(sample, len(explicit))
     manifest = _inspect_or_fail(doc_path, out, sample, dpi, explicit, as_json)
     if as_json:
         _emit_json({
@@ -756,23 +779,10 @@ def eval_run(
         specs = resolve_combos(combo_names, config_path=config)
     except (ValueError, KeyError) as e:
         fail(f"Неизвестная комбинация: {e}", "Список: parsebench model list", as_json=as_json)
+    explicit = _parse_pages(pages, doc_path, as_json)
     if pages and pages.strip().lower() == "all":
-        if not doc_path.is_file() or doc_path.suffix.lower() != ".pdf":
-            fail("Для --pages all нужен один PDF.", "Укажите файл PDF.", as_json=as_json)
-        import pypdfium2 as pdfium
-
-        try:
-            with pdfium.PdfDocument(str(doc_path)) as pdf:
-                n_sample = len(pdf)
-        except Exception as exc:
-            fail(f"Не удалось открыть PDF. {exc}", "Проверьте документ и защиту паролем.", as_json=as_json)
-        explicit = list(range(1, n_sample + 1))
+        n_sample = len(explicit or [])
         settings["sample_pages"], sources["sample_pages"] = n_sample, "flag"
-    else:
-        try:
-            explicit = [int(x.strip()) for x in pages.split(",") if x.strip()] if pages else None
-        except ValueError:
-            fail("Некорректный список страниц.", "Укажите --pages 1,3 или --pages all.", as_json=as_json)
     # Разметка рядом с документом (отчёт.marks.json): входит в ключ кэша страниц
     marks_fp = marks_fingerprint(doc_path)
     marks_used = marks_report(doc_path) if marks_fp else []

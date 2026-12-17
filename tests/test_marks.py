@@ -298,3 +298,21 @@ def test_mark_command_json_lines(report, monkeypatch):
     assert saved["event"] == "saved" and saved["describe"] == "3 из 4 стр."
     res = CliRunner().invoke(cli.app, ["mark", str(report.parent), "--json"])
     assert res.exit_code == 2 and "одного файла" in json.loads(res.stdout)["error"]["message"]
+
+
+def test_raster_page_with_header_only_text_layer_is_a_scan(tmp_path):
+    """Отчётность KMG: таблица — картинка, в текстовом слое один колонтитул. Такой слой не эталон."""
+    import pypdfium2 as pdfium
+    from PIL import Image
+
+    from parsebench.sampler import classify_page, image_cover
+
+    header = "«ҚазМұнайГаз» ҰК АҚ-ның 2024 жылға арналған жылдық есебі. Қаржылық есептілік. Қосымшалар"
+    assert classify_page(header, 0, 0.1, raster_cover=0.5) == "scanned"
+    assert classify_page(header, 0, 0.1, raster_cover=0.1) == "digital-clean"
+    assert classify_page(header * 10, 0, 0.1, raster_cover=0.5) == "digital-clean"  # текст есть — фото не мешает
+
+    pdf_path = tmp_path / "scan.pdf"
+    Image.new("RGB", (600, 800), "white").save(pdf_path)  # PDF из одной картинки во весь лист
+    with pdfium.PdfDocument(str(pdf_path)) as pdf:
+        assert image_cover(pdf[0]) > 0.9
