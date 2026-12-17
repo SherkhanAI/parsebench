@@ -1,0 +1,8 @@
+work/
+work_ppocr/
+runs/
+pages/
+review/
+*.log
+inspect.err
+inspect.json
