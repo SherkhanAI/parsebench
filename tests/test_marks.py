@@ -184,6 +184,7 @@ def test_apply_regions_on_photo_and_reference_file_untouched(tmp_path):
     [page] = inspect_documents(photo, tmp_path / "out", sample_pages=1)
     assert (page.width, page.height) == (200, 150)
     assert page.gt_source == "reference-file" and page.gt_text == "Итого 1 250,00"  # эталон человека как есть
+    assert "свой эталон берётся целиком" in page.notes  # предупреждаем: области не обрезают файл человека
 
 
 def test_changing_marks_invalidates_page_cache(report, tmp_path):

@@ -825,6 +825,12 @@ def eval_run(
         "[\n" + ",\n".join(c.model_dump_json(indent=2) for c in specs) + "\n]\n",
         encoding="utf-8",
     )
+    from parsebench.sampler import REF_NOTE_MARKED
+
+    marked_refs = [m.page_id for m in manifest if REF_NOTE_MARKED in (m.notes or "")]
+    if marked_refs and not as_json:
+        ui_out(f"[{AMBER}]! На стр. {', '.join(marked_refs)} есть области и свой файл-эталон: эталон берётся целиком, "
+               "оставьте в нём только размеченную часть, иначе балл занизится.[/]")
 
     if not as_json:
         step_header(2, 3, f"Прогон {len(specs)} моделей x {len(manifest)} стр. (изолированные процессы)")

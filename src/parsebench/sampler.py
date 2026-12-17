@@ -23,6 +23,9 @@ CJK_RE = re.compile(r"[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]")
 CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd]")
 
 
+REF_NOTE_MARKED = "свой эталон берётся целиком"
+
+
 def clean_reference_text(txt: str) -> str:
     """Эталон от человека: только переводы строк, управляющие символы и пробелы, строки не выкидываем."""
     txt = CTRL_RE.sub("", txt.replace("\r\n", "\n").replace("\r", "\n"))
@@ -261,6 +264,8 @@ def inspect_documents(
             notes.append(region_note(regions))
         if gt_source == "reference-file":
             notes.append(f"эталон: {item['ref'].name}")
+            if regions:  # области меняют картинку, но не файл человека — балл занизится, если там вся страница
+                notes.append(f"{REF_NOTE_MARKED}: оставьте в нём только размеченную часть")
         elif ptype == "scanned":
             notes.append("нет эталона: оценка только по здоровью вывода")
         elif ptype == "dirty-cmap":

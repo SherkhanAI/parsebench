@@ -348,7 +348,7 @@ function renderPage(p) {
   const card = cards[p];
   if (!card) return;
   card.classList.toggle("off", !on[p]);
-  card.querySelector(".state").textContent = on[p] ? "✓ Распознать" : "— Пропустить";
+  card.querySelector(".state").textContent = on[p] ? "✓ Берём" : "— Пропуск";
   const thumb = card.querySelector(".thumb");
   thumb.setAttribute("aria-pressed", String(on[p]));
   thumb.title = on[p] ? `Страница ${p} распознаётся. Нажмите, чтобы пропустить.` : `Страница ${p} пропускается. Нажмите, чтобы вернуть.`;
