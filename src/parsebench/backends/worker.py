@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image
@@ -13,6 +16,17 @@ from parsebench.backends.pagerun import EXECUTOR_VERSION, run_page
 from parsebench.backends.readers import make_reader
 from parsebench.metrics import evaluate_zero_label, score_against_gt
 from parsebench.schema import ComboSpec, PageMeta, RunRecord
+
+
+_print_lock = threading.Lock()
+
+
+def api_concurrency() -> int:
+    """Сколько страниц одновременно отправлять в облачный API (PARSEBENCH_API_CONCURRENCY, по умолчанию 6)."""
+    try:
+        return max(1, min(32, int(os.getenv("PARSEBENCH_API_CONCURRENCY", "6"))))
+    except ValueError:
+        return 6
 
 
 def run_combo_job(work_dir: Path, combo: ComboSpec, languages: list[str], force: bool = False) -> list[RunRecord]:
@@ -26,16 +40,14 @@ def run_combo_job(work_dir: Path, combo: ComboSpec, languages: list[str], force:
 
     dla = DLARunner(combo.dla)
     reader = make_reader(combo)
-    records: list[RunRecord] = []
-
-    for page in pages:
+    def one_page(page: PageMeta) -> RunRecord:
         rec_path = cache_dir / f"{page.page_id}.json"
         if not force and rec_path.exists():
             cached = RunRecord.model_validate_json(rec_path.read_text(encoding="utf-8"))
             if cached.combo_hash == combo_hash and cached.page_sha256 == page.image_sha256 and cached.status == "ok":
-                print(json.dumps({"event": "cached", "combo": combo.id, "page": page.page_id, "score": cached.scores.composite, "health": cached.health.health_score}), flush=True)
-                records.append(cached)
-                continue
+                with _print_lock:
+                    print(json.dumps({"event": "cached", "combo": combo.id, "page": page.page_id, "score": cached.scores.composite, "health": cached.health.health_score}), flush=True)
+                return cached
 
         img = Image.open(work_dir / page.image_relpath).convert("RGB")
         try:
@@ -68,6 +80,7 @@ def run_combo_job(work_dir: Path, combo: ComboSpec, languages: list[str], force:
                 gen_tps=tps,
                 peak_ram_gb=peak_ram,
                 blocks_count=blocks_n,
+                cost_usd=res.get("cost_usd"),
                 text=full_text,
                 scores=scores,
                 health=health,
@@ -86,20 +99,27 @@ def run_combo_job(work_dir: Path, combo: ComboSpec, languages: list[str], force:
         tmp_path = rec_path.with_suffix(".tmp")
         tmp_path.write_text(rec.model_dump_json(indent=2), encoding="utf-8")
         tmp_path.replace(rec_path)
-        print(json.dumps({
-            "event": "done",
-            "combo": combo.id,
-            "page": page.page_id,
-            "status": rec.status,
-            "elapsed_s": rec.elapsed_s,
-            "score": rec.scores.composite,
-            "health": rec.health.health_score,
-            "flags": rec.health.flags,
-            "error": rec.error,
-        }, ensure_ascii=False), flush=True)
-        records.append(rec)
+        with _print_lock:
+            print(json.dumps({
+                "event": "done",
+                "combo": combo.id,
+                "page": page.page_id,
+                "status": rec.status,
+                "elapsed_s": rec.elapsed_s,
+                "score": rec.scores.composite,
+                "health": rec.health.health_score,
+                "flags": rec.health.flags,
+                "error": rec.error,
+            }, ensure_ascii=False), flush=True)
+        return rec
 
-    return records
+
+    # Облачный API ждёт сеть, а не GPU: страницы можно слать параллельно. MLX/ONNX — строго по одной.
+    workers = api_concurrency() if combo.adapter == "openai_compat" else 1
+    if workers <= 1 or len(pages) <= 1:
+        return [one_page(p) for p in pages]
+    with ThreadPoolExecutor(max_workers=min(workers, len(pages))) as pool:
+        return list(pool.map(one_page, pages))  # map сохраняет порядок страниц
 
 
 def main() -> None:

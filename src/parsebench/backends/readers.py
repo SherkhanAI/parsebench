@@ -126,7 +126,7 @@ class OpenAICompatReader(BaseReader):
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
 
-        payload = {
+        payload: dict[str, Any] = {
             "model": self.spec.model_id,
             "temperature": 0.0,
             "max_tokens": max_tokens,
@@ -140,23 +140,53 @@ class OpenAICompatReader(BaseReader):
                 }
             ],
         }
+        # Ручки провайдера: например {"reasoning": {"effort": "low"}} на OpenRouter, чтобы модель
+        # не тратила выходные токены на рассуждения (они платные и съедают max_tokens).
+        extra = self.spec.knobs.get("extra_body") or {}
+        if not isinstance(extra, dict):
+            raise ValueError("knobs.extra_body должен быть словарём")
+        payload.update(extra)
+        timeout_s = float(self.spec.knobs.get("timeout_s", 300))
+        retries = max(0, int(self.spec.knobs.get("retries", 2)))
+
         t0 = time.perf_counter()
-        with httpx.Client(timeout=120.0) as client:
-            resp = client.post(f"{base_url}/chat/completions", headers=headers, json=payload)
-            resp.raise_for_status()
+        with httpx.Client(timeout=timeout_s) as client:
+            for attempt in range(retries + 1):
+                try:
+                    resp = client.post(f"{base_url}/chat/completions", headers=headers, json=payload)
+                except httpx.TransportError:
+                    if attempt >= retries:
+                        raise
+                    time.sleep(2.0 * (attempt + 1))
+                    continue
+                # 429 и 5xx — временные; 4xx (кроме 429) повторять бессмысленно
+                if (resp.status_code == 429 or resp.status_code >= 500) and attempt < retries:
+                    time.sleep(2.0 * (attempt + 1))
+                    continue
+                resp.raise_for_status()
+                break
             data = resp.json()
         elapsed = round(time.perf_counter() - t0, 2)
-        text = data["choices"][0]["message"]["content"].strip()
+        choice = data["choices"][0]
+        text = (choice.get("message", {}).get("content") or "").strip()
         usage = data.get("usage") or {}
-        tok = int(usage.get("completion_tokens", len(text) // 4))
+        reasoning = int(((usage.get("completion_tokens_details") or {}).get("reasoning_tokens")) or 0)
+        tok = max(0, int(usage.get("completion_tokens", len(text) // 4)) - reasoning)
+        if choice.get("finish_reason") == "length":
+            tok = max(tok, max_tokens)  # провайдер оборвал ответ: пусть метрики отметят обрезку
         tps = round(tok / max(elapsed, 1e-6), 1)
-        return {
+        out: dict[str, Any] = {
             "text": text,
             "elapsed_s": elapsed,
             "gen_tokens": tok,
             "gen_tps": tps,
             "peak_ram_gb": None,
         }
+        if reasoning:
+            out["reasoning_tokens"] = reasoning
+        if usage.get("cost") is not None:
+            out["cost_usd"] = float(usage["cost"])
+        return out
 
 
 class MockReader(BaseReader):

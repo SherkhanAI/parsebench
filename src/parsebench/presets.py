@@ -13,6 +13,37 @@ GENERAL_PROMPT = (
     "in reading order. Preserve exact spelling, diacritics, and negative signs in parentheses."
 )
 
+# Дословно из ATH-MaaS/OvisOCR3/prompts/document_markdown.txt
+OVIS_MD_PROMPT = (
+    "Extract all readable content from the image in natural human reading order and output the result as a "
+    "single Markdown document. For charts or images, represent them using an HTML image tag: "
+    '<img src="images/bbox_{left}_{top}_{right}_{bottom}.jpg" />, where left, top, right, bottom are bounding '
+    "box coordinates scaled to [0, 1000). Format formulas as LaTeX. Format tables as HTML: <table>...</table>. "
+    "Transcribe all other text as standard Markdown. Preserve the original text without translation or paraphrasing."
+)
+
+# OCR_PROMPT из github.com/datalab-to/chandra (chandra/prompts.py), собранный так же, как там
+_CHANDRA_TAGS = ["math", "br", "i", "b", "u", "del", "sup", "sub", "table", "tr", "td", "p", "th", "div", "pre",
+                 "h1", "h2", "h3", "h4", "h5", "ul", "ol", "li", "input", "a", "span", "img", "hr", "tbody", "small",
+                 "caption", "strong", "thead", "big", "code", "chem"]
+_CHANDRA_ATTRS = ["class", "colspan", "rowspan", "display", "checked", "type", "border", "value", "style", "href",
+                  "alt", "align", "data-bbox", "data-label"]
+CHANDRA_OCR_PROMPT = f"""OCR this image to HTML.
+
+Only use these tags {_CHANDRA_TAGS}, and these attributes {_CHANDRA_ATTRS}.
+
+Guidelines:
+* Inline math: Surround math with <math>...</math> tags. Math expressions should be rendered in KaTeX-compatible LaTeX. Use display for block math.
+* Tables: Use colspan and rowspan attributes to match table structure.
+* Formatting: Maintain consistent formatting with the image, including spacing, indentation, subscripts/superscripts, and special characters.
+* Images: Include a description of any images in the alt attribute of an <img> tag. Do not fill out the src property. Describe in detail inside the div tag. Also convert charts to high fidelity data, and convert diagrams to mermaid.
+* Forms: Mark checkboxes and radio buttons properly.
+* Text: join lines together properly into paragraphs using <p>...</p> tags.  Use <br> tags for line breaks within paragraphs, but only when absolutely necessary to maintain meaning.
+* Chemistry: Use <chem>...</chem> tags for chemical formulas with reactive SMILES.
+* Lists: Preserve indents and proper list markers.
+* Use the simplest possible HTML structure that accurately represents the content of the block.
+* Make sure the text is accurate and easy for a human to read and interpret.  Reading order should be correct and natural."""
+
 BUILTIN_PRESETS: dict[str, ComboSpec] = {
     "paddle_quad": ComboSpec(
         id="paddle_quad",
@@ -58,6 +89,70 @@ BUILTIN_PRESETS: dict[str, ComboSpec] = {
         adapter="mlx_vlm",
         model_id="mlx-community/Qwen3.5-4B-MLX-4bit",
         knobs={"max_side": 1450, "max_tokens": 2600, "prompt": GENERAL_PROMPT, "no_think": True},
+    ),
+    "qwen35_9b": ComboSpec(
+        id="qwen35_9b",
+        label="Qwen3.5-9B (MLX 4-bit)",
+        dla="none",
+        rectify="none",
+        adapter="mlx_vlm",
+        model_id="mlx-community/Qwen3.5-9B-MLX-4bit",
+        knobs={"max_side": 1450, "max_tokens": 2600, "prompt": GENERAL_PROMPT, "no_think": True},
+    ),
+    "chandra2": ComboSpec(
+        id="chandra2",
+        label="Chandra OCR 2 (5.3B, MLX 8-bit)",
+        dla="none",
+        rectify="none",
+        adapter="mlx_vlm",
+        model_id="mlx-community/chandra-ocr-2-oQ8",
+        knobs={"max_side": 1600, "max_tokens": 4096, "prompt": CHANDRA_OCR_PROMPT, "no_think": True},
+    ),
+    "ovisocr3": ComboSpec(
+        id="ovisocr3",
+        label="OvisOCR3 (0.85B, MLX 8-bit)",
+        dla="none",
+        rectify="none",
+        adapter="mlx_vlm",
+        model_id="fwgpiyawudk/OvisOCR3-mlx-8bit",  # сторонняя MLX-сборка ATH-MaaS/OvisOCR3; только safetensors
+        knobs={"max_side": 1800, "max_tokens": 4096, "prompt": OVIS_MD_PROMPT, "no_think": True},
+    ),
+    # Облачные модели через OpenRouter: страницы уходят наружу, поэтому recommender их сам не предлагает.
+    "gemini4_hydrogen": ComboSpec(
+        id="gemini4_hydrogen",
+        label="Gemini 4 Hydrogen (OpenRouter)",
+        dla="none",
+        rectify="none",
+        adapter="openai_compat",
+        model_id="google/gemini-4-hydrogen",
+        base_url="https://openrouter.ai/api/v1",
+        api_key_env="OPENROUTER_API_KEY",
+        knobs={"max_side": 2000, "max_tokens": 6000, "prompt": GENERAL_PROMPT,
+               "extra_body": {"reasoning": {"effort": "low"}, "usage": {"include": True}}},
+    ),
+    "deepseek_v41_flash": ComboSpec(
+        id="deepseek_v41_flash",
+        label="DeepSeek V4.1 Flash (OpenRouter)",
+        dla="none",
+        rectify="none",
+        adapter="openai_compat",
+        model_id="deepseek/deepseek-v4.1-flash",
+        base_url="https://openrouter.ai/api/v1",
+        api_key_env="OPENROUTER_API_KEY",
+        knobs={"max_side": 2000, "max_tokens": 6000, "prompt": GENERAL_PROMPT,
+               "extra_body": {"reasoning": {"enabled": False}, "usage": {"include": True}}},
+    ),
+    "qwen4_max": ComboSpec(
+        id="qwen4_max",
+        label="Qwen4-Max (OpenRouter)",
+        dla="none",
+        rectify="none",
+        adapter="openai_compat",
+        model_id="qwen/qwen4-max",
+        base_url="https://openrouter.ai/api/v1",
+        api_key_env="OPENROUTER_API_KEY",
+        knobs={"max_side": 2000, "max_tokens": 6000, "prompt": GENERAL_PROMPT,
+               "extra_body": {"reasoning": {"enabled": False}, "usage": {"include": True}}},
     ),
     "gemma4_1120": ComboSpec(
         id="gemma4_1120",

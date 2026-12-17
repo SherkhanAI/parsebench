@@ -27,7 +27,7 @@ jobs:
       - name: Unit and TUI tests
         env:
           PYTHONPATH: src
-        run: uv run --extra tui --with pytest python -m pytest -q tests/
+        run: uv run --extra tui --extra api --with pytest python -m pytest -q tests/
 
       - name: Build wheel
         run: uv build

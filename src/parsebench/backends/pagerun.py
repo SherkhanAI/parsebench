@@ -89,6 +89,7 @@ def run_page(
         tot_tok = 0
         max_call = 0
         peak_rams: list[float] = []
+        costs: list[float] = []
         pad = int(combo.knobs.get("pad", 8))
         chart_pad_top = int(combo.knobs.get("chart_pad_top", pad))
         for el in els:
@@ -103,6 +104,8 @@ def run_page(
             max_call = max(max_call, int(out["gen_tokens"]))
             if out["peak_ram_gb"] is not None:
                 peak_rams.append(float(out["peak_ram_gb"]))
+            if out.get("cost_usd") is not None:
+                costs.append(float(out["cost_usd"]))
         elapsed = round(time.perf_counter() - t_all, 2)
         return {
             "text": "\n\n".join(parts),
@@ -114,6 +117,7 @@ def run_page(
             "blocks": len(els),
             "max_call_tokens": max_call,
             "stages": stages,
+            "cost_usd": round(sum(costs), 6) if costs else None,
         }
     out = reader.read_image(img, str(combo.knobs.get("prompt", "OCR:")), page=page)
     return {
@@ -126,4 +130,5 @@ def run_page(
         "blocks": 1,
         "max_call_tokens": int(out["gen_tokens"]),
         "stages": ["read"],
+        "cost_usd": out.get("cost_usd"),
     }

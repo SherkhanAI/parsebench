@@ -93,6 +93,7 @@ class RunRecord(BaseModel):
     gen_tps: float = 0.0
     peak_ram_gb: float | None = None
     blocks_count: int = 0
+    cost_usd: float | None = None  # цена облачного вызова, если провайдер её вернул (OpenRouter)
     text: str = ""
     scores: EvalScores = Field(default_factory=EvalScores)
     health: ZeroLabelHealth = Field(default_factory=ZeroLabelHealth)
