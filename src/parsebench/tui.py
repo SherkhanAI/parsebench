@@ -355,8 +355,10 @@ class Arena(App):
             self.chosen = {m.combo_id for m in self.models}
             self.sample = plan.sample_pages
             fit = len(plan.selected) + len(plan.excluded)
-            await done(f"Проверил {fit} моделей. Для типа «{studio.kind_label(plan)}» "
-                       f"лучше всего подходят {len(self.models)}" if self.models else
+            n_fit = len(self.models)
+            await done(f"Проверил {fit} {studio.plural(fit, 'модель', 'модели', 'моделей')}. "
+                       f"Для типа «{studio.kind_label(plan)}» лучше всего "
+                       f"{'подходит' if n_fit == 1 else 'подходят'} {n_fit}" if self.models else
                        "Ни одна локальная модель не подходит этому компьютеру.")
             await asyncio.sleep(pause)
             self.explain = False

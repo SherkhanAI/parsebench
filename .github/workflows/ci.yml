@@ -63,4 +63,13 @@ jobs:
           img.save("smoke/page.png")
           PY
           "$PB" eval run smoke/page.png -o smoke/out --json > eval.json
-          "$PY" -c "import json; d=json.load(open('eval.json', encoding='utf-8')); print(json.dumps(d, ensure_ascii=False)[:1500])"
+          "$PY" - <<'PY'
+          import glob, json
+          d = json.load(open("eval.json", encoding="utf-8"))
+          top = d["leaderboard"][0]
+          print("model:", top["combo_id"], "ok pages:", top["ok_pages"], "of", top["total_pages"])
+          assert top["combo_id"] == "ppocr5_cpu" and top["ok_pages"] == 1, top
+          text = json.load(open(glob.glob("smoke/out/runs/ppocr5_cpu/*.json")[0], encoding="utf-8"))["text"]
+          print("text:", ascii(text[:200]))
+          assert "1250" in text.replace(" ", ""), text
+          PY

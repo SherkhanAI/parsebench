@@ -102,6 +102,14 @@ MODEL_INFO = {
 }
 
 
+def plural(n: int, one: str, few: str, many: str) -> str:
+    """1 модель, 3 модели, 9 моделей, 21 модель."""
+    tail = n % 100
+    if 11 <= tail <= 14:
+        return many
+    return one if n % 10 == 1 else few if n % 10 in (2, 3, 4) else many
+
+
 def model_name(model: str) -> str:
     return MODEL_INFO.get(model, (model, ""))[0]
 
