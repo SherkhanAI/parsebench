@@ -1,0 +1,72 @@
+name: Bug report
+description: Report a crash, wrong OCR/scoring behavior, or TUI/CLI problem in parsebench.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Privacy warning:** Do not attach private, confidential, or real personal/financial documents, scans, API keys, or unredacted `report.html` files (`report.html` embeds page images, OCR text, and reference text). Use a synthetic or public sample page if an attachment is needed.
+
+  - type: input
+    id: version
+    attributes:
+      label: parsebench version
+      description: Run `parsebench --version` and paste the output.
+      placeholder: "parsebench v0.5.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS (Apple Silicon / arm64)
+        - macOS (Intel)
+        - Linux
+        - Windows
+    validations:
+      required: true
+
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `parsebench doctor --json`
+      description: Reports OS, Python version, CPU/RAM/GPU, installed backends, and booleans for API key env vars (it does not print API key values).
+      placeholder: |
+        {
+          "version": "0.5.0",
+          "python": "3.12.x",
+          ...
+        }
+      render: json
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact CLI command (or TUI screen and keys pressed) and document type (for example, digital PDF, scanned PDF, JPG/HEIC).
+      placeholder: |
+        1. Run `parsebench eval run sample.pdf --combos ppocr5_cpu --lang ru,kk`
+        2. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected vs actual behavior
+      description: What you expected to happen, what happened instead, and any error output (with private paths or document text removed).
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I have not attached private documents, scans, API keys, or unredacted `report.html` files.
+          required: true

@@ -1,102 +1,202 @@
-# `parsebench` CLI
+<h1 align="center">parsebench</h1>
 
-> Terminal & agent-native CLI optimizer for **Document Parsing** (`DLA × Rectification × OCR/VLM × Vision-Token Knobs`) — built with `<noun> <verb> --json` ergonomics inspired by `higgsfield-ai/cli`.
+<p align="center">
+  Pick, compare, and export local OCR pipelines on your own PDFs and scans.
+</p>
 
-```text
-   ____   _    ____  ____  _____  ____  _____ _   _  ____ _   _   v0.5.0
-  |  _ \ / \  |  _ \/ ___|| ____|| __ )| ____| \ | |/ ___| | | |
-  | |_) / _ \ | |_) \___ \|  _|  |  _ \|  _| |  \| | |   | |_| |
-  |  __/ ___ \|  _ < ___) | |___ | |_) | |___| |\  | |___|  _  |
-  |_| /_/   \_\_| \_\____/|_____||____/|_____|_| \_|\____|_| |_|
+<p align="center">
+  <a href="https://pypi.org/project/parsebench/"><img src="https://img.shields.io/pypi/v/parsebench" alt="PyPI version"></a>
+  <a href="https://pypi.org/project/parsebench/"><img src="https://img.shields.io/pypi/pyversions/parsebench" alt="Python versions"></a>
+  <a href="https://github.com/SherkhanAI/parsebench/actions/workflows/ci.yml"><img src="https://github.com/SherkhanAI/parsebench/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/SherkhanAI/parsebench/blob/main/LICENSE"><img src="https://img.shields.io/github/license/SherkhanAI/parsebench" alt="Apache-2.0 license"></a>
+</p>
 
-  Подбор и A/B-тест парсинга документов  |  DLA x Выпрямление x OCR/VLM
-```
+<p align="center">
+  <strong>English</strong> | <a href="https://github.com/SherkhanAI/parsebench/blob/main/README.ru.md">Русский</a>
+</p>
 
-Benchmark combinations on **your own private PDFs or scans** locally (Apple Silicon MLX, PyTorch DLA, OpenCV Quad Homography) or via any OpenAI-compatible Vision API (vLLM, OpenRouter, OpenAI), inspect results in a standalone single-file HTML A/B Arena (with **Blind Human Voting** for scans without Ground Truth), and export the winning production `pipeline.py` in one command.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/SherkhanAI/parsebench/main/docs/demo.gif" alt="parsebench looks at a scanned PDF and the computer, picks three local models, then shows which one read the pages best" width="800"><br>
+  <sub>A real run on a two-page synthetic scan (Russian invoice + Kazakh certificate) on an Apple M5: document and computer check, model plan, results.</sub>
+</p>
+
+---
+
+## What it does
+
+- **Inspects your document and your computer.** Reads page count, PDF text layer, and detected alphabets from the file, and checks your CPU, RAM, GPU, free disk space, and installed engines.
+- **Suggests 2–3 models and explains why.** Matches your description (or three short choices: language, document type, priority) to measured benchmarks and your hardware, showing estimated speed, memory, and why other models were skipped.
+- **Runs them on your pages.** Tests sampled pages (or a whole PDF) in isolated subprocesses with per-page caching. Supports PDF, PNG, JPG, WEBP, TIFF, and HEIC (iPhone photos via `sips` on macOS).
+- **Shows which model read best.** Measures accuracy whenever a reference text exists (clean PDF text layer or a sidecar `.txt`/`.md` file) and runs four deterministic zero-label health checks when it does not. Generates a standalone local `report.html` with side-by-side comparison and Blind Human A/B voting.
+- **Assembles the final document from the best page answers.** Pin any model's output on any page (`Space`), let parsebench pick the best answer for the rest, and save one TXT, Markdown, or JSON file (`Ctrl+S`) — or export the winning pipeline as standalone Python code (`pipeline.py`).
+- **Stays local by default.** Your documents stay on your machine unless you explicitly opt into an OpenAI-compatible Vision API.
+
+<table>
+  <tr>
+    <td width="50%"><img src="https://raw.githubusercontent.com/SherkhanAI/parsebench/main/docs/plan.png" alt="Plan screen: three models with accuracy, speed, memory and a plain reason for each"></td>
+    <td width="50%"><img src="https://raw.githubusercontent.com/SherkhanAI/parsebench/main/docs/results.png" alt="Results screen: leaderboard, per-page score and the OCR text"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Plan: why each model was picked</sub></td>
+    <td align="center"><sub>Results: who read your pages best</sub></td>
+  </tr>
+</table>
 
 ---
 
 ## Install
 
-Python 3.11+ on macOS or Linux (Windows is not tested yet). The Textual UI and the CPU OCR
-engine are included, so the base install works without a GPU.
+Requires Python 3.11 or newer. The base install includes the Textual terminal UI and the `ppocr5_cpu` CPU OCR engine (ONNX Runtime, 13 MB of weights), so it works without a GPU.
 
 ```bash
-uv tool install parsebench          # or: pipx install parsebench
-parsebench
+uv tool install parsebench
+# or
+pipx install parsebench
 ```
 
-On Apple Silicon, add the local vision models (MLX), layout detection and the
-OpenAI-compatible API adapter:
+On Apple Silicon, install the `[all]` extra to add local vision models (MLX), layout detection (PyTorch + PP-DocLayoutV4), quad rectification (OpenCV), and the OpenAI-compatible API adapter:
 
 ```bash
 uv tool install --python 3.12 "parsebench[all]"
 ```
 
-Latest code from GitHub instead of PyPI:
+Install the latest code from GitHub `main` instead of PyPI:
 
 ```bash
 uv tool install --force "parsebench[all] @ git+https://github.com/SherkhanAI/parsebench.git@main"
-# or
+# base CPU-only install from main:
+uv tool install --force "parsebench @ git+https://github.com/SherkhanAI/parsebench.git@main"
+# or via install script:
 curl -fsSL https://raw.githubusercontent.com/SherkhanAI/parsebench/main/install.sh | sh
 ```
+
+<details>
+<summary>Optional extras and source installs</summary>
+
+From [`pyproject.toml`](https://github.com/SherkhanAI/parsebench/blob/main/pyproject.toml):
+
+- `parsebench[mlx]` — Apple Silicon MLX (`mlx`, `mlx-vlm`, `mlx-lm`; `darwin/arm64` only)
+- `parsebench[torch]` — layout detection (`torch`, `torchvision`, `transformers`)
+- `parsebench[cv]` — OpenCV + NumPy (also installed in base for CPU OCR)
+- `parsebench[api]` — OpenAI-compatible Vision API client (`httpx`)
+- `parsebench[all]` — all of the above
+
+From a local clone:
+
+```bash
+uv run --locked --no-editable parsebench
+python -m pip install .              # base + CPU OCR
+python -m pip install ".[mlx,torch]" # Apple Silicon MLX + PP-DocLayoutV4
+```
+
+</details>
 
 ---
 
 ## Quickstart
 
-### Interactive mode
+### 1. Interactive TUI (default)
 
-Run `parsebench` in a terminal and describe the documents in your own words.
-Review the suggested pipelines, select a document, then confirm to start OCR.
-To use the previous step-by-step wizard with Finder and manual configuration,
-run `parsebench --classic`. Piped output and JSON commands stay non-interactive.
+Run `parsebench` in a terminal. The interactive interface is currently in Russian and walks through four screens (piped output and subcommands stay non-interactive):
 
 ```bash
-parsebench
-parsebench --no-motion
-parsebench tui ./docs
-parsebench --classic
+parsebench                   # start the interactive TUI
+parsebench tui ./docs        # start with a file, folder, or existing run folder
+parsebench --no-motion       # disable startup/plan animations (or PARSEBENCH_REDUCE_MOTION=1)
+parsebench --classic         # previous step-by-step terminal wizard
 ```
 
-Or run the hardware-aware recommender directly from the CLI:
+**Screens:**
+
+1. **Home (`Подбор OCR`)** — describe your documents in plain words (or press `Ctrl+P` to choose language, document type, and priority from three menus). Attach a document with `Ctrl+O` (Finder on macOS) or `Ctrl+L` (type, paste, or drag a path), or pick a recent run/file with `↑` `↓`.
+2. **Plan (`План проверки`)** — review the detected task, your hardware, and up to three local models with benchmark score, estimated speed, RAM, and pipeline diagram. Toggle models with `Space`, change sample size (`1`–`16` pages) with `-` / `+`, edit the task with `E`, reopen questions with `P`, or switch the file with `O`.
+3. **Confirm (`Подтверждение`)** — verify languages, page count, DPI, and limits. For a single PDF, press `A` to switch between sampled pages and all pages (`--pages all`). Press `Enter` to start a run in `.parsebench/arena-*`.
+4. **Results (`Арена OCR`) & Page detail (`Разбор страницы`)** — watch progress per model (score, `Num-F1`, s/page, RAM, ok/errors) and inspect each page's quality bar. Press `Enter` to compare OCR text against the reference and inspect missing/extra numbers. Press `Space` to pick a model for the current page in the assembled document, `Ctrl+S` to save, `H` to open `report.html`, or `F` to open the run folder.
+
+**Main keys:**
+
+| Screen | Keys | Action |
+|---|---|---|
+| Home | `Ctrl+P` · `Ctrl+O` · `Ctrl+L` · `Tab` | Pick answers · open file (Finder on macOS) · type path · cycle prompt examples |
+| Plan | `↑` `↓` · `Space` · `-` `+` · `Enter` | Select model · enable/disable model · change sample pages (1–16) · continue |
+| Confirm | `A` · `Enter` · `Esc` | Toggle full PDF vs sample · start local OCR run · back to plan |
+| Results | `↑` `↓` · `←` `→` · `W` · `S` | Select model · switch page · jump to worst page · toggle full-run vs current-page table |
+| Results / Detail | `Enter` · `Space` · `Ctrl+S` · `H` · `F` | Open full page text · pin model for this page · save TXT/MD/JSON · open HTML compare · open folder |
+| Any | `Esc` · `Q` | Back (or stop active run) · quit (press `Q` twice to stop an active run) |
+
+<details>
+<summary>More TUI details: assembled documents, read-only run viewer, and path shortcuts</summary>
+
+- **Assembled document (`Ctrl+S`):** when multiple models ran, `Ctrl+S` offers to combine their outputs into one file. Pages pinned with `Space` use your chosen model; other pages with a reference use the highest page score; pages without a reference use the run leader (health checks do not measure accuracy). Markdown exports include the model name in each page heading; JSON records the model per page.
+- **Inspecting an existing run:** pass a folder containing `manifest.json` and `combos.json` (`parsebench tui .parsebench`). The TUI polls every 2 seconds and never writes into the opened folder. Until `run.json` and all pages finish, the status stays preliminary.
+- **Paths & folders on macOS:** press `Ctrl+L` then `Ctrl+F` to open a folder in Finder. Drag-and-drop paths with quotes, escaped spaces (`\ `), or `file://` URLs are normalized automatically.
+- **HTML report:** inside `report.html`, the "Скачать TXT" button downloads a single page from the selected model.
+
+</details>
+
+### 2. Most useful CLI commands
 
 ```bash
-parsebench recommend "сканы счетов на казахском с телефона, быстрее 10 сек" --save parsebench.yaml
-parsebench recommend "годовые финотчёты с таблицами" --ram 8 --json
-```
-
-### Command Mode (Scripts & Power Users)
-
-```bash
-# 1. Check hardware & installed backends
+# 1. Check CPU, RAM, GPU, disk space, installed backends, and cached models
 parsebench doctor
 
-# 2. Browse curated workflows & model presets
-parsebench workflow list
-parsebench model list
+# 2. Recommend models for your hardware and task (and save parsebench.yaml)
+parsebench recommend "сканы счетов на казахском с телефона, быстрее 10 сек" --save parsebench.yaml
 
-# 3. Inspect & auto-sample the hardest pages from your PDFs/scans
-parsebench dataset inspect ./my_pdfs --sample 6 --out .parsebench
+# 3. Run combination evals in isolated subprocesses and open report.html
+parsebench eval run ./my_pdfs --combos ppocr5_cpu,paddle_quad,qwen35_4b --lang ru,kk --sample 4 --out .parsebench --open
 
-# 4. Run combination evals (isolated subprocess per combo + atomic per-page cache)
-parsebench eval run ./my_pdfs --workflow financial-ru-kk --out .parsebench --open
-
-# 5. Export the winning combination as clean, standalone Python code
+# 4. Export the winning combination as standalone Python code (pipeline.py + runtime)
 parsebench pipeline export .parsebench --winner --out ./ocr_service
 ```
 
----
+<details>
+<summary>Full CLI reference, built-in workflows, shell completion, and decision-model benchmarks</summary>
 
-### Decision models (T3: what to do with an OCR result)
-
-`decide` turns finished eval runs into a labelled routing set (`accept / retry_other_combo / raise_tokens / human_review / unsure`) and benchmarks decision models that return a probability per option.
+#### Catalog, data, reports, and starter config
 
 ```bash
-# Draft labels from rules (uses the reference text when there is one). Review them and set "verified": true.
-parsebench decide label .parsebench -o labels_t3.jsonl
+parsebench model list                           # list built-in presets (--adapter mlx_vlm|openai_compat|onnx_cpu|mock)
+parsebench model get paddle_quad                # show preset schema, knobs, and cache hash
+parsebench workflow list                        # list built-in workflows
+parsebench workflow get financial-ru-kk         # show workflow combos and constraints
+parsebench init --lang ru,kk --out parsebench.yaml
+parsebench dataset inspect ./my_pdfs --sample 6 --out .parsebench
+parsebench eval run ./my_pdfs --workflow financial-ru-kk --out .parsebench --open
+parsebench eval run ./my_pdfs --config parsebench.yaml --max-latency 10 --min-num-f1 90
+parsebench eval run report.pdf --pages all --out .parsebench
+parsebench eval report .parsebench --open       # rebuild leaderboard and report.html from cache
+parsebench pipeline export .parsebench --combo paddle_quad --out ./ocr_service
+```
 
-# Compare models: accuracy, macro-F1, ECE, Brier, AA Decision Score, abstention, latency, ru/kk/en slices
+Without `--combos`, `--workflow`, or `--config`, `eval run` automatically picks local models that fit the current machine (falling back to `ppocr5_cpu`). Pass `--force` to ignore cached `(combo, page)` results.
+
+#### Built-in workflows (`parsebench workflow list`)
+
+| Workflow ID | Purpose | Combos |
+|---|---|---|
+| `financial-ru-kk` | Russian & Kazakh financial reports, dense tables, accounting negatives (`min_num_f1 >= 90`) | `paddle_quad, qwen35_4b, granite_500m, gemma4_1120` |
+| `scanned-mobile` | Skewed scans and phone photos (no-DLA vs BBox vs Quad ablation) | `paddle_whole, paddle_bbox, paddle_quad, qwen35_4b` |
+| `fast-edge` | Low-latency local Apple Silicon (`<= 15 s/page`) | `paddle_quad, granite_500m` |
+| `gemma-tokens-ab` | Single-knob Gemma-4 vision-token ablation (`max_soft_tokens`: `280` vs `1120`) | `gemma4_280, gemma4_1120` |
+| `dry-run` | Zero-GPU smoke test of CLI, health detectors, HTML report, and export | `mock_fast, mock_loop, mock_cjk_leak` |
+
+#### Shell completion and plain output
+
+```bash
+parsebench --install-completion                     # Tab completes commands, --combos, --workflow, --lang
+parsebench eval run docs/ -c ppocr5_cpu,pa<Tab>     # completes paddle_bbox / paddle_quad / paddle_whole
+parsebench --no-color eval run docs/                # or NO_COLOR=1 for logs and CI
+```
+
+CLI formatting rules are documented in [`DESIGN.md`](https://github.com/SherkhanAI/parsebench/blob/main/DESIGN.md).
+
+#### Decision models (`decide`: T3 OCR routing)
+
+Turn completed eval runs into a labelled routing dataset (`accept`, `retry_other_combo`, `raise_tokens`, `human_review`, `unsure`) and benchmark decision models (accuracy, macro-F1, ECE, Brier, Decision Score, abstention, latency, and `ru`/`kk`/`en` slices):
+
+```bash
+parsebench decide label .parsebench -o labels_t3.jsonl
 parsebench decide bench labels_t3.jsonl \
   -m rules \
   -m mlx:mlx-community/Qwen3.5-4B-MLX-4bit \
@@ -104,157 +204,102 @@ parsebench decide bench labels_t3.jsonl \
   --abstain-below 0.7 -o bench_t3.json
 ```
 
-Model specs: `rules` (reference-free baseline), `mlx:<repo>` (any causal LM via `mlx-lm`, letter-probability readout), `decider:<repo>` (native Perplexity Decider / Cloudflare Clef checkpoints via torch), `openai:<model>@<base_url>` (logprobs). Model research: `research/decision_models.md`.
+Model specs: `rules`, `mlx:<hf_repo>`, `decider:<hf_repo>`, `openai:<model>@<base_url>`. Background notes: [`research/decision_models.md`](https://github.com/SherkhanAI/parsebench/blob/main/research/decision_models.md).
 
-## Agent-Native Mode (`--json` + `SKILL.md`)
-
-Every command supports `--json` for deterministic machine-readable stdout (zero banner / zero ANSI escapes), paired with [`skills/parsebench/SKILL.md`](https://github.com/SherkhanAI/parsebench/blob/main/skills/parsebench/SKILL.md) and [`MODELS.md`](https://github.com/SherkhanAI/parsebench/blob/main/MODELS.md) so **Claude Code, Antigravity, Cursor, and Codex** can orchestrate `parsebench` directly:
-
-```bash
-parsebench doctor --json
-parsebench workflow get financial-ru-kk --json
-parsebench eval run ./my_pdfs --workflow dry-run --json
-parsebench pipeline export .parsebench --winner --out ./ocr_service --json
-```
+</details>
 
 ---
 
-## Why `parsebench`?
-- **Global leaderboards lie on real enterprise docs:** e.g. `TeleOCR` (`96.87` on OmniDocBench v1.6) drops to `26.0` (`0.2%` Kazakh glyphs) on Cyrillic financial reports.
-- **Hidden config knobs swing quality by +60 pts:** `Gemma-4-12B` jumps from `20.4 → 80.1` (`2.4×` faster) from one flag (`max_soft_tokens=1120`).
-- **Combinations beat raw model size:** `PP-DocLayoutV4 (Quad)` + `PaddleOCR-VL-1.8 (0.9B)` ties 4B VLMs and beats 12B VLMs at **8× the speed** with native bounding boxes.
-- **Works even on scans with NO Ground Truth:** 4 deterministic zero-label health checks (`zlib` + 4-gram loop detector, script/CJK leakage detector, ink-to-chars + truncation, cross-combo consensus anomalies) + **Blind Human A/B Arena** inside `report.html`.
+## How models are chosen
 
-## License
+Measured on **bench_v2** (45 Russian/Kazakh pages, Apple M5, `parsebench eval run`, single evaluator; `ppocr5_cpu` uses `min_side=2000` upscaling). Five of the seven document groups are shown below; see the full table in [`research/bench/RESULTS_v2.md`](https://github.com/SherkhanAI/parsebench/blob/main/research/bench/RESULTS_v2.md).
 
-Apache-2.0 — see [LICENSE](https://github.com/SherkhanAI/parsebench/blob/main/LICENSE).
+| Document group (pages) | `ppocr5_cpu` | `paddle_bbox` | `paddle_quad` | `qwen35_4b` | `granite_500m` |
+|---|---:|---:|---:|---:|---:|
+| KZ real documents (12) | 77.8 | 78.9 | 77.5 | **84.6** | 74.6 |
+| RU scans (3) | 98.3 | 92.7 | 92.6 | **99.3** | 92.3 |
+| RU low quality (3) | 88.0 | 80.6 | 81.6 | **92.5** | 83.8 |
+| RU angled photos (3) | 93.7 | 69.8 | 91.0 | **95.4** | 90.5 |
+| Annual reports (18) | 79.6 | 80.6 | 80.1 | **80.8** | 77.7 |
+| **Overall (45)** | 82.9 | 79.9 | 80.8 | **86.5** | 80.6 |
+| Numbers (`Num-F1`) | **91.4** | 85.5 | 86.4 | 91.2 | 86.2 |
+| Kazakh letters | 86.1\* | 83.8 | 82.6 | **91.8** | 82.2 |
+| Speed (s/page, M5) | **1.4** | 11.0 | 9.2 | 26.1 | 18.8 |
 
+<sub>* From the A/B run with <code>min_side=2000</code> upscaling; the other <code>ppocr5_cpu</code> RU and annual-report rows did not change. The two omitted 3-page groups (RU clean originals and RU print defects) are in <a href="https://github.com/SherkhanAI/parsebench/blob/main/research/bench/RESULTS_v2.md">RESULTS_v2.md</a>. The 3-page RU groups are small, so test on your own documents with <code>eval run</code>.</sub>
 
-## Эталон для сканов и фото
+Each page is scored from 0 to 100 with `composite = 0.40 * Token-F1 + 0.35 * Num-F1 + 0.25 * (1 - NED)`, where `Num-F1` normalizes thousand spaces and accounting negatives like `(328 647)` to `-328647`. When recommending models, `parsebench recommend` filters out presets that do not fit your RAM, installed backends, Kazakh language requirement, or latency budget, then ranks the remaining models by their measured `bench_v2` score for your document type (`forms`, `scanned`, `photo`, `financial`, or `general`, stored in [`doc_quality.json`](https://github.com/SherkhanAI/parsebench/blob/main/src/parsebench/data/doc_quality.json)) minus a speed penalty: `score - λ * log10(sec/page)`, with `λ = 8` for `fast`, `3` for `balanced`, and `0` for `accuracy`. On angled photos, quad rectification lifts Paddle from `69.8` (`paddle_bbox`) to `91.0` (`paddle_quad`); on clean scans, `ppocr5_cpu` trails `qwen35_4b` by about 1 point while running ~19× faster.
 
-Точность считается только там, где известен правильный текст страницы:
-- **PDF с текстовым слоем**: эталон берётся из самого PDF.
-- **Скан или фото**: положите рядом текстовый файл с тем же именем, и он станет эталоном:
-  - `чек.jpg` → `чек.txt` (или `чек.md`);
-  - `отчёт.pdf`, страница 3 → `отчёт.p3.txt`.
+---
 
-Без эталона модели сравниваются только по здоровью вывода (петли, мусор, чужие алфавиты), и parsebench прямо пишет об этом в итоге.
-Поддерживаются PDF, PNG, JPG, WEBP, TIFF и HEIC (фото iPhone, конвертируется встроенной в macOS утилитой `sips`).
-Путь можно перетащить в окно терминала: кавычки и `\ ` разбираются.
+## Models
 
+Built-in presets from [`src/parsebench/presets.py`](https://github.com/SherkhanAI/parsebench/blob/main/src/parsebench/presets.py) and [`MODELS.md`](https://github.com/SherkhanAI/parsebench/blob/main/MODELS.md). Measured speeds are from `bench_v2` on Apple M5; unmeasured presets show catalog estimates (`est.`).
 
-## CPU-движок для любого компьютера (`ppocr5_cpu`)
+| Preset ID | What it is | Runs on | Speed |
+|---|---|---|---|
+| `ppocr5_cpu` | PP-OCRv5 line detector + Cyrillic recognizer (ONNX, 13 MB, Apache-2.0) | CPU on macOS, Linux, Windows (base install, ≥2 GB RAM) | 1.4 s/page |
+| `paddle_quad` | PP-DocLayoutV4 + 4-point quad rectification + PaddleOCR-VL-1.8 (0.9B, 8-bit) | Apple Silicon (`[all]`: MLX + PyTorch + OpenCV, ≥8 GB RAM) | 9.2 s/page |
+| `paddle_bbox` | PP-DocLayoutV4 + rectangular crops + PaddleOCR-VL-1.8 (0.9B, 8-bit) | Apple Silicon (`[mlx,torch]`, ≥8 GB RAM) | 11.0 s/page |
+| `paddle_whole` | PaddleOCR-VL-1.8 (0.9B, 8-bit) on full page without layout detection | Apple Silicon (`[mlx]`, ≥8 GB RAM) | ~6.5 s/page (est.) |
+| `qwen35_4b` | Qwen3.5-4B (MLX 4-bit VLM, whole page, `no_think=True`) | Apple Silicon (`[mlx]`, ≥12 GB RAM) | 26.1 s/page |
+| `granite_500m` | IBM Granite-Docling v2 500M (MLX VLM, whole page) | Apple Silicon (`[mlx]`, ≥6 GB RAM) | 18.8 s/page |
+| `gemma4_1120` | Gemma-4-12B (MLX 4-bit VLM, `max_soft_tokens=1120`, `repetition_penalty=1.05`) | Apple Silicon (`[mlx]`, ≥20 GB RAM) | ~60 s/page (est.) |
+| `gemma4_280` | Gemma-4-12B (MLX 4-bit VLM, `max_soft_tokens=280`, ablation baseline) | Apple Silicon (`[mlx]`, ≥20 GB RAM) | ~120 s/page (est.) |
+| `openai_gpt4o_mini` | OpenAI-compatible Vision API (`gpt-4o-mini` or custom `base_url`: vLLM, OpenRouter, Ollama) | External or self-hosted API (`[api]` + API key or `base_url`) | ~4.5 s/page (est.) |
+| `mock_fast` / `mock_loop` / `mock_cjk_leak` | Deterministic dry-run stubs (clean, repetition loop, CJK leak) | Any CPU (base install, no downloads) | ~0.1–0.3 s/page |
 
-PP-OCRv5 (детектор строк + кириллический распознаватель) на ONNX Runtime: Windows, Linux, macOS, без GPU и без PyTorch.
-Веса — официальные ONNX от PaddlePaddle (Apache-2.0, ревизии закреплены), 13 MB, скачиваются при первом запуске.
-Словарь включает все 9 казахских букв.
+See [`MODELS.md`](https://github.com/SherkhanAI/parsebench/blob/main/MODELS.md) or run `parsebench model list --json` for full knobs and hardware passports.
 
-Замер на 8 страницах RU/KK с эталонами (`doc-parsing/demo/bench_ab`: инфографика, финтаблицы, 4 колонки, фото с перекосом),
-Apple M5, все модели через `parsebench eval run` с одним оценщиком:
+---
 
-| Пресет | Итог | Цифры | Каз. буквы | с/стр | RAM |
-|---|---|---|---|---|---|
-| `qwen35_4b` (MLX) | 87.8 | 96.5 | 96.6 | 26.7 | 4.4 GB |
-| `paddle_bbox` (MLX + DLA) | 85.2 | 96.2 | 92.2 | 7.5 | 2.0 GB |
-| `ppocr5_cpu` (CPU, любая ОС) | 84.4 | 97.7 | 98.8 | 1.3 | 0.9 GB |
-| `paddle_quad` (MLX + DLA + Quad) | 84.4 | 95.5 | 87.8 | 7.4 | 2.0 GB |
-| `granite_500m` (MLX) | 79.8 | 85.4 | 93.4 | 13.1 | — |
+## For AI agents
 
-Слабое место — порядок чтения таблиц и многоколоночных страниц (1−NED). Пиковая память ~0.9 GB.
+Every command supports `--json` for deterministic machine-readable stdout (no banner, no ANSI color escapes; failures return `{"error": {"message", "hint", "code"}}` with a non-zero exit code).
 
-
-## Автодополнение и вывод без цвета
-
-```bash
-parsebench --install-completion        # Tab дополняет команды, --combos, --workflow, --lang
-parsebench eval run docs/ -c ppocr5_cpu,pa<Tab>   # → paddle_bbox / paddle_quad / paddle_whole
-parsebench --no-color eval run docs/   # или NO_COLOR=1 — для логов и CI
-```
-
-Правила оформления CLI — в [DESIGN.md](https://github.com/SherkhanAI/parsebench/blob/main/DESIGN.md).
-
-## Подбор по описанию задачи и интерактивная арена OCR
-
-Из корня репозитория можно запустить арену в отдельном окружении с Textual.
+Pair the CLI with [`skills/parsebench/SKILL.md`](https://github.com/SherkhanAI/parsebench/blob/main/skills/parsebench/SKILL.md) and [`MODELS.md`](https://github.com/SherkhanAI/parsebench/blob/main/MODELS.md) so **Claude Code, Antigravity, Cursor, and Codex** can inspect hardware, map a user's request to structured parameters (`parsebench recommend --schema` / `--intents`), run evaluations, and export a pipeline:
 
 ```bash
-uv run --locked --no-editable parsebench
-uv run --locked --no-editable parsebench tui ./docs
-uv run --locked --no-editable parsebench tui .parsebench
+parsebench doctor --json
+parsebench recommend --lang kk,ru --docs financial --where local --ram 16 --json
+parsebench eval run ./my_pdfs --workflow financial-ru-kk --out .parsebench --json
+parsebench pipeline export .parsebench --winner --out ./ocr_service --json
 ```
 
-Для установки из исходников через pip используйте `python -m pip install .`.
-На Apple Silicon для сравнения с MLX и PP-DocLayoutV4 установите `".[mlx,torch]"`.
-Команда `parsebench` открывает Textual. Классический мастер доступен через `parsebench --classic`.
+In `recommend --json`, `recommendation.intent_sources` reports whether each field came from `flag`, `text`, `model`, `default`, or `hardware`, and `clarify_ru` lists ambiguities to confirm before running a long evaluation. Cloud APIs are never enabled from free text alone — an agent must pass `--where cloud` only after explicit user confirmation.
 
-**Выберите ответы или опишите задачу.** Нажмите Ctrl+P или кликните «Выбрать ответы».
-Укажите язык, тип документа и приоритет. Стрелки переключают варианты, Enter
-подтверждает, Esc возвращает на шаг назад. В плане клавиша P снова откроет вопросы.
+---
 
-**Свободный ввод.** Например, «Сканы на русском и казахском, качество важнее скорости».
-Tab подставляет следующий пример. Локальная модель T1 и правила разбирают запрос.
-По параметрам задачи и профилю компьютера арена предлагает до трёх локальных
-вариантов. Оценки времени и памяти взяты из каталога. Схема показывает этапы
-выделенной модели. При первом подборе Tab сразу открывает план.
-Анимацию можно отключить через `parsebench --no-motion` или
-`PARSEBENCH_REDUCE_MOTION=1`. Время и число готовых страниц останутся видны.
+## Privacy
 
-**Проверьте план.** Стрелки ↑ ↓ меняют схему, E возвращает к описанию, пробел
-включает и выключает модель. Клавиши `+` и `-` задают размер выборки от 1 до 16 страниц.
-Enter открывает выбор документа, ещё одно подтверждение запускает проверку.
-При запуске учитываются языки, DPI, лимит времени и порог Num-F1 из плана.
-Для порога Num-F1 нужен эталон. Без него модель не сможет пройти это ограничение.
+- **Documents stay local by default.** The interactive TUI disables cloud presets. `parsebench recommend` never enables cloud models from free-text input — only when you explicitly pass `--where cloud`. The built-in text intent parser (`t1_student.json`, 0.37 MB pure Python) runs offline.
+- **Model weight downloads.** The first time you run a local model (`ppocr5_cpu`, MLX VLMs, or PyTorch layout models), weights are downloaded from Hugging Face into the local cache (`~/.cache/huggingface/hub` or `HF_HUB_CACHE`). For `ppocr5_cpu`, revisions are pinned and you can point `PARSEBENCH_CPU_OCR_DIR` to pre-downloaded ONNX files for offline machines. No document data is sent during weight downloads.
+- **Optional external API.** Pages leave your machine only if you explicitly choose `openai_gpt4o_mini` (or configure an `openai_compat` entry in `parsebench.yaml`), or if you pass `--llm` to `recommend` with an API key set and without local-only constraints. Before sending pages in `eval run`, parsebench prints a warning with the target endpoint URL. You can also point `base_url` to a local server (vLLM or Ollama on `localhost`).
+- **Sharing `report.html`.** The HTML report works offline over `file://` with zero external CDN dependencies, and embeds page images, OCR text, and any reference text inside the file. Treat `report.html` with the same confidentiality as the source documents.
 
-**Можно начать с файла.** На Mac нажмите Ctrl+O для системного выбора документа.
-В плане нажмите O. Для выбора папки на Mac используйте Ctrl+L, затем Ctrl+F.
-Можно перетащить документ в поле, вставить путь через Ctrl+L или передать его
-в командной строке. Без описания используются RU и KK и выборка до трёх страниц.
-Для одного PDF нажмите A на экране подтверждения, чтобы распознать все страницы
-(`parsebench eval run файл.pdf --pages all`). Повторное нажатие A вернёт выборку.
-Новый прогон создаётся в `.parsebench/arena-*`. При первом использовании могут
-скачаться веса. Облачные OCR-сервисы в этом режиме отключены.
+---
 
-**Просмотр.** Передайте папку с `manifest.json` и `combos.json` от `eval run`.
-Арена обновляет данные каждые две секунды и не записывает файлы в открытый прогон.
-До появления итогового `run.json` и всех результатов статус остаётся предварительным.
-Без эталона доступна диагностика Health. Точность в этом случае неизвестна.
+## FAQ
 
-| Клавиши | Действие |
-|---|---|
-| ↑ ↓ | Выбрать модель |
-| ← → | Перейти к соседней странице |
-| W | Найти страницу с минимальным сводным баллом у выбранной модели |
-| S | Переключить таблицу между средними значениями и текущей страницей |
-| Enter | Открыть эталон и распознанный текст рядом |
-| Ctrl+S | Сохранить ответ выделенной модели за текущую страницу или за все обработанные страницы в TXT, Markdown или JSON |
-| Пробел | Взять ответ выделенной модели на текущей странице в собранный документ. Повторное нажатие возвращает автовыбор |
-| H | Открыть локальный HTML на текущей странице. Если моделей несколько, выбрать вторую для сравнения |
-| F | Открыть папку прогона |
-| Esc | Вернуться |
-| Q | Выйти. Для остановки своего активного прогона требуется повторное нажатие |
+**I do not have a GPU. Will parsebench work?**
+Yes. The base install includes `ppocr5_cpu` (PP-OCRv5 on ONNX Runtime, 13 MB of weights, ~0.8–0.9 GB RAM). It runs on CPU on macOS, Linux, and Windows. Local VLM presets (`paddle_*`, `qwen35_4b`, `granite_500m`, `gemma4_*`) require Apple Silicon (MLX).
 
-**Собранный документ.** Если моделей несколько, Ctrl+S предлагает собрать один файл из разных ответов.
-Для каждой страницы берётся модель, выбранная пробелом. Для остальных страниц с эталоном выбирается лучший балл на странице.
-Без эталона используется лидер прогона: Health не показывает точность и не подходит для выбора.
-В Markdown у заголовка страницы указана модель. В JSON модель записана для каждой страницы.
+**Does it read Kazakh letters accurately?**
+Yes. `ppocr5_cpu` (official PaddlePaddle Cyrillic dictionary) and the main local/API presets (`paddle_*`, `qwen35_4b`, `granite_500m`, `gemma4_1120`, `openai_gpt4o_mini`) support all 9 Kazakh Cyrillic letters (`ә, ғ, қ, ң, ө, ұ, ү, һ, і`). When `kk` is in `--lang`, parsebench reports `diacritic_f1` on Kazakh letters and skips presets without Kazakh support. On `bench_v2`, Kazakh letter F1 is `91.8` for `qwen35_4b` and `86.1` for `ppocr5_cpu`.
 
-В HTML кнопка «Скачать TXT» сохраняет текст одной страницы выбранной модели.
-Сам отчёт содержит изображения документов, распознанный текст и доступные эталоны.
-Учитывайте это, если собираетесь поделиться HTML-файлом.
+**Where does ground truth come from, and what if I only have scans or phone photos?**
+For born-digital PDFs with a clean text layer, parsebench extracts reference text directly from the PDF (pages with broken CMap encoding are detected and excluded from reference scoring). For scans or photos, place a `.txt` or `.md` file beside the document (`receipt.jpg` -> `receipt.txt`, or `report.pdf` page 3 -> `report.p3.txt`). Without any reference text, parsebench does not invent an accuracy score: it runs four zero-label health checks (repetition loops, CJK/foreign-script leakage and low Cyrillic, empty/refusal/truncation, and cross-model number-count drops) and lets you judge pages in the TUI or in the Blind Human A/B Arena inside `report.html`.
 
-## Как рекомендатель выбирает модели
+**Does it work on Windows?**
+On Windows, CI tests unit and TUI tests, building and installing the wheel (Python 3.11 and 3.13), CLI smoke checks (`--version`, `--help`, `doctor`, `recommend`, UTF-8 `--json`), and end-to-end CPU OCR (`ppocr5_cpu`) on a PNG page. Apple Silicon MLX presets are macOS arm64 only, native Finder dialogs are macOS only (use path input on Windows/Linux), and HEIC conversion requires macOS `sips` (save iPhone photos as JPG or PNG on Windows/Linux).
 
-Порядок моделей — по измеренному качеству на похожих документах (bench_v2, 45 стр. RU/KK, `src/parsebench/data/doc_quality.json`)
-минус штраф за медленность: `балл − λ·log10(с/стр)`, λ = 8 при «быстро», 3 при «баланс», 0 при «точность».
-Тип документов берётся из `--docs` (`forms`, `scanned`, `photo`, `financial`, `general`) или из текста запроса
-(«справки», «фото с телефона», «скан», «отчёт»). Балл показывается в таблице рекомендаций и в JSON (`bench_score`).
+**What document formats are supported?**
+PDF, PNG, JPG/JPEG, WEBP, TIFF, and HEIC/HEIF (on macOS via built-in `sips`). Pass a single file or a folder (up to 500 documents). Save Word or Excel files as PDF first.
 
-| Тип | CPU | Paddle BBox | Paddle Quad | Qwen3.5-4B | Granite 500M |
-|---|---|---|---|---|---|
-| справки, бланки, договоры (15) | 82.0 | 79.6 | 78.5 | **87.6** | 79.6 |
-| сканы, плохие копии (9) | 87.2 | 82.1 | 82.7 | **93.2** | 84.6 |
-| фото с телефона (4) | 91.9 | 72.0 | 88.0 | **92.2** | 89.7 |
-| финотчёты (17) | 79.2 | **80.7** | 80.2 | 80.6 | 77.1 |
-| с/стр (M5) | **1.4** | 11 | 9 | 26 | 19 |
+---
 
-Обновить таблицу после нового прогона: `python research/bench/make_quality_table.py <out> research/bench/v2_data`.
+## Contributing and license
+
+Contributions, bug reports, and new model presets are welcome — see [`CONTRIBUTING.md`](https://github.com/SherkhanAI/parsebench/blob/main/CONTRIBUTING.md) and [`DESIGN.md`](https://github.com/SherkhanAI/parsebench/blob/main/DESIGN.md).
+
+Licensed under the Apache License 2.0 — see [`LICENSE`](https://github.com/SherkhanAI/parsebench/blob/main/LICENSE).
