@@ -21,7 +21,7 @@ from textual.app import App, ComposeResult
 from textual.containers import Vertical, VerticalScroll
 from textual.widgets import Input, Static
 
-from parsebench import __version__, outputs, studio
+from parsebench import __version__, docscan, outputs, studio
 from parsebench.dialogs import ChoiceDialog
 from parsebench.arena import Snapshot, fingerprint, number_delta
 from parsebench.docinput import CONVERTIBLE_EXTS, DOC_EXTS, check_input, normalize_path
@@ -138,7 +138,6 @@ class Arena(App):
         self.labels = {}
         self.query_text = ""
         self.example = 0
-        self.introduced = False
         self.explain = False
         self.motion = motion and os.environ.get("PARSEBENCH_REDUCE_MOTION", "0") in ("", "0")
         self.cue_start = 0.0
@@ -159,6 +158,8 @@ class Arena(App):
         self.started = 0.0
         self.stamp = None
         self.hardware = None
+        self.facts = None
+        self.steps: list[list] = []
 
     def compose(self) -> ComposeResult:
         with Vertical(id="frame"):
@@ -194,7 +195,7 @@ class Arena(App):
         if self.busy:
             self.draw_header()
         elif self.view == "thinking":
-            self.query_one("#intro", Static).update(self.thinking_title())
+            self.paint()
         elif self.view in ("home", "plan") and self.cue_start:
             self.paint()
             duration = studio.SWEEP + (studio.INTRO_TIME if self.explain else 0)
@@ -304,7 +305,9 @@ class Arena(App):
         self.explicit = explicit
         self.query_text = query
         self.index = 0
-        self.stage = "Проверяю память и доступные движки"
+        self.stage = "Готовлю план проверки"
+        self.steps = ([["Смотрю ваш документ", None]] if self.doc else []) + [
+            ["Проверяю компьютер", None], ["Подбираю модели", None]]
         self.view, self.message = "thinking", ""
         self.start_cue()
         self.paint()
@@ -312,12 +315,31 @@ class Arena(App):
 
     @work(exclusive=True, group="recommend")
     async def build_plan(self):
-        try:
-            self.hardware = self.hardware or await asyncio.to_thread(profile_hardware)
-            self.stage = "Разбираю задачу и подбираю модели"
+        # Every step is real work. The short pause only lets a person read each result.
+        pause = .45 if self.motion else 0
+
+        async def done(detail):
+            step = next(x for x in self.steps if x[1] is None)
+            step[1] = detail
             self.paint()
+            await asyncio.sleep(pause)
+
+        try:
+            self.facts = None
+            if self.doc:
+                try:
+                    self.facts = await asyncio.to_thread(docscan.inspect, self.doc)
+                    await done(self.facts.summary())
+                except Exception:
+                    await done("Не удалось заглянуть внутрь. Подберу модели по описанию.")
+            self.hardware = self.hardware or await asyncio.to_thread(profile_hardware)
+            hw = self.hardware
+            engines = "видеочип (MLX) и процессор" if hw.backends.get("mlx") else "только процессор"
+            await done(f"{hw.chip or 'Компьютер'}  ·  {hw.ram_gb:g} GB памяти  ·  движки: {engines}")
+            facts = self.facts
             explicit = self.explicit or (Intents(where="local") if self.query_text else Intents(
-                where="local", languages=["ru", "kk"], sample_pages=3))
+                where="local", languages=(facts and facts.languages) or ["ru", "kk"],
+                docs=facts.docs if facts else None, sample_pages=3))
             plan = await asyncio.to_thread(recommend_configuration, self.hardware,
                                            query=self.query_text, explicit=explicit)
             self.plan = plan
@@ -325,8 +347,12 @@ class Arena(App):
                            in ("mlx_vlm", "onnx_cpu")][:3]
             self.chosen = {m.combo_id for m in self.models}
             self.sample = plan.sample_pages
-            self.explain = bool(self.motion and self.query_text and not self.introduced and not self.explicit)
-            self.introduced |= self.explain
+            fit = len(plan.selected) + len(plan.excluded)
+            await done(f"Проверил {fit} моделей. Для типа «{studio.kind_label(plan)}» "
+                       f"лучше всего подходят {len(self.models)}" if self.models else
+                       "Ни одна локальная модель не подходит этому компьютеру.")
+            await asyncio.sleep(pause)
+            self.explain = False
             self.view = "plan"
             self.start_cue()
             self.paint()
@@ -447,11 +473,26 @@ class Arena(App):
         return head, info, shortcuts(("Enter", "открыть" if self.index else "продолжить"), ("Tab", "пример"),
                                       ("Esc", "назад" if self.doc else "выход"))
 
-    def thinking_title(self):
-        return line(("\n" + self.spinner() + "  ", AMBER), (self.stage, CREAM))
-
     def draw_thinking(self, width):
-        return self.thinking_title(), Text(self.query_text, STONE), shortcuts(("Esc", "отменить"))
+        head = Text("\nГотовлю план проверки", f"bold {AMBER}")
+        if self.doc:
+            head.append("   " + self.doc.name, STONE)
+        if self.query_text:
+            head.append("\n" + textwrap.shorten(self.query_text, width=width - 1, placeholder="…"), CREAM)
+        info = Text()
+        active = next((i for i, x in enumerate(self.steps) if x[1] is None), len(self.steps))
+        for i, (title, detail) in enumerate(self.steps):
+            glyph, color = ("◆", MINT) if detail else ((self.spinner(), AMBER) if i == active else ("◇", BORDER))
+            info.append(f"\n  {glyph}   0{i + 1}  ", color)
+            info.append(title + ("…" if i == active else ""), f"bold {AMBER}" if i <= active else STONE)
+            info.append("\n  " + ("│" if i < len(self.steps) - 1 else " "), ORANGE if detail else BORDER)
+            if detail:
+                rows = textwrap.wrap(detail, width=max(10, width - 12))[:2]
+                pipe = "│" if i < len(self.steps) - 1 else " "
+                info.append("        " + rows[0], CREAM)
+                for extra in rows[1:]:
+                    info.append("\n  " + pipe, ORANGE).append("        " + extra, CREAM)
+        return head, info, shortcuts(("Esc", "отменить"))
 
     def draw_input(self, width):
         head = Text("\nВставьте путь или перетащите документ в окно.\n")
@@ -464,74 +505,60 @@ class Arena(App):
     def selected_ids(self):
         return [m.combo_id for m in self.models if m.combo_id in self.chosen]
 
-    def draw_explanation(self, width, elapsed):
-        plan = self.plan
-        intent = plan.intents
-        head = Text("\nКак подобран план\n", f"bold {AMBER}")
-        head.append("  " + textwrap.shorten(self.query_text, width=width-3, placeholder="…"), CREAM)
-        steps = [
-            ("Задача", "  ·  ".join((" + ".join(plan.languages).upper(), studio.DOCS[intent["docs"]],
-                                      studio.PRIORITY[intent["priority"]], "догадка модели T1"))),
-            ("Компьютер", f"{self.hardware.chip}  ·  {self.hardware.ram_gb:g} GB  ·  бюджет {plan.effective_ram_gb:g} GB"),
-            ("Модели", "   ".join(self.selected_ids()) or "Нет подходящих моделей"),
-        ]
-        info = Text()
-        for i, ((label, detail), start) in enumerate(zip(steps, studio.REVEAL)):
-            visible = elapsed >= start
-            info.append("\n  " + ("◆" if visible else "◇"), MINT if visible else BORDER)
-            info.append(f"   0{i+1}  {label}\n", f"bold {AMBER}" if visible else STONE)
-            info.append("  │" if i < 2 else "   ", BORDER)
-            if visible:
-                info.append("       " + detail, CREAM)
-            if i < 2:
-                info.append("\n  │", ORANGE if visible else BORDER)
-        return head, info, shortcuts(("Tab", "сразу к плану"), ("Esc", "назад"))
-
     def draw_plan(self, width):
         plan = self.plan
         elapsed = time.monotonic() - self.cue_start
-        if self.explain:
-            if elapsed < studio.INTRO_TIME:
-                return self.draw_explanation(width, elapsed)
-            elapsed -= studio.INTRO_TIME
         intent = plan.intents
+        langs = " + ".join(docscan.LANG_RU.get(x, x) for x in plan.languages)
         head = Text()
+        if self.doc:
+            head.append("\nДокумент   ", STONE).append(set_cell_size(self.doc.name, min(40, len(self.doc.name))), f"bold {CREAM}")
+            if self.facts:
+                head.append(f"   {self.facts.pages} стр.", STONE)
         if self.query_text:
-            head.append("\n" + textwrap.shorten(self.query_text, width=width-1, placeholder="…"), CREAM)
-        head.append("\n" + " + ".join(plan.languages).upper(), f"bold {AMBER}")
-        head.append("   ·   " + studio.DOCS[intent["docs"]] + "   ·   " + studio.PRIORITY[intent["priority"]], CREAM)
+            head.append("\nЗадача     ", STONE)
+            head.append(textwrap.shorten(self.query_text, width=width - 12, placeholder="…"), CREAM)
+        head.append("\nИщем       ", STONE).append(f"{langs}  ·  {studio.kind_label(plan)}  ·  "
+                                                       f"{studio.PRIORITY[intent['priority']].lower()}", AMBER)
         if "model" in plan.intent_sources.values():
-            head.append("   (догадка модели T1)", STONE)
-        head.append(f"\n{self.hardware.chip}   ·   бюджет {plan.effective_ram_gb:g} GB   ·   до {self.sample} стр.", STONE)
+            head.append("  (угадано по тексту)", STONE)
         if studio.limits(plan):
-            head.append("\n" + studio.limits(plan), AMBER)
-        head.append("\n\nЛокальные модели", f"bold {AMBER}").append("   /   время и память ориентировочные", STONE)
-        rows = []
-        for i, m in enumerate(self.models):
-            mark = ("[+] ", MINT) if m.combo_id in self.chosen else ("[ ] ", STONE)
-            spec = BUILTIN_PRESETS[m.combo_id]
-            backend = "CPU" if spec.adapter == "onnx_cpu" else "MLX"
-            rows.append(selected(line(mark, (f"{m.combo_id:19}", CREAM), (f"{backend:6}", AMBER),
-                                      (f"балл {m.bench_score:g}    " if m.bench_score is not None else "балл —    ", MINT),
-                                      (f"~{m.est_sec_page:g} с/стр    ~{m.est_ram_gb:g} GB", STONE)), self.index == i, width))
-        if not rows:
+            head.append("\nОграничения ", STONE).append(studio.limits(plan), AMBER)
+        info = Text()
+        if not self.models:
             reason = plan.excluded[0].reason_ru if plan.excluded else "Проверьте parsebench doctor."
-            rows.append(Text("Нет подходящих моделей. " + reason, CORAL))
-        for i in range(len(self.models)):
-            clickable(rows[i], f"choose_model({i})")
-        info = Text("\n").join(rows)
-        if self.models:
-            model = self.models[self.index]
-            info.append("\n\n" + model.combo_id, f"bold {AMBER}")
-            info.append("   /   " + (self.doc.name if self.doc else "документ выберем дальше") + "\n", STONE)
-            pdf = None if not self.doc or self.doc.is_dir() else self.doc.suffix.lower() == ".pdf"
-            nodes = studio.pipeline_nodes(model.combo_id, plan.dpi, pdf)
-            info.append(studio.pipeline(nodes, width, elapsed))
-            info.append("\n" + model.reason_ru.split(";")[0], STONE)
-            if plan.excluded and self.size.height >= 27:
+            info.append("\nНет подходящих моделей. " + reason, CORAL)
+        else:
+            pages = min(self.sample, self.facts.pages) if self.facts and self.facts.pages else self.sample
+            where = "на вашем документе" if self.doc else "на документе, который выберете дальше"
+            count = len(self.models)
+            info.append(f"\nСравню {count} " + ("модель" if count == 1 else "модели"), f"bold {AMBER}")
+            info.append(f" {where} ({pages} стр.) и покажу, какая прочитала лучше.\n", CREAM)
+            name_w = min(30, max(14, width - 44))
+            info.append(" " * 7 + set_cell_size("Модель", name_w) + "  " + "Точность".ljust(10)
+                        + "  " + "Скорость".ljust(11) + "  Память", STONE)
+            rows = []
+            for i, m in enumerate(self.models):
+                mark = ("[+] ", MINT) if m.combo_id in self.chosen else ("[ ] ", STONE)
+                score = f"{m.bench_score:.0f} / 100" if m.bench_score is not None else "не мерили"
+                row = line(mark, (set_cell_size(studio.model_name(m.combo_id), name_w), CREAM),
+                           ("  " + score.ljust(10), MINT if m.bench_score is not None else STONE),
+                           ("  " + f"~{m.est_sec_page:g} с/стр".ljust(11), CREAM), (f"  {m.est_ram_gb:g} GB", STONE))
+                rows.append(clickable(selected(row, self.index == i, width), f"choose_model({i})"))
+            info.append("\n").append(Text("\n").join(rows))
+            info.append("\nТочность — балл на похожих тестовых документах, 100 — без ошибок.", STONE)
+            m = self.models[self.index]
+            info.append("\n\n" + studio.model_name(m.combo_id), f"bold {AMBER}").append(f"   {m.combo_id}", STONE)
+            info.append("\n" + textwrap.shorten(studio.model_about(m.combo_id), width=width, placeholder="…"), CREAM)
+            reason = textwrap.wrap("Почему: " + studio.why(m, self.models, studio.kind_label(plan)), width=width)
+            info.append("\n" + "\n".join(reason[:2]), MINT)
+            if self.size.height >= 32:
+                pdf = None if not self.doc or self.doc.is_dir() else self.doc.suffix.lower() == ".pdf"
+                info.append("\n\n").append(studio.pipeline(studio.pipeline_nodes(m.combo_id, plan.dpi, pdf), width, elapsed))
+            if plan.excluded and self.size.height >= 36:
                 item = plan.excluded[0]
-                info.append("\n\nИсключено    ", AMBER).append(f"{item.combo_id}  ·  {item.reason_ru}", STONE)
-        return head, info, shortcuts(("↑↓", "схема"), ("Пробел", "выбор"), ("−/+", "стр."), ("E", "задача"),
+                info.append("\n\nНе взяли   ", STONE).append(f"{studio.model_name(item.combo_id)}  ·  {item.reason_ru}", STONE)
+        return head, info, shortcuts(("↑↓", "модель"), ("Пробел", "вкл/выкл"), ("−/+", "стр."), ("E", "задача"),
                                      ("Enter", "далее"), ("Esc", "назад"))
 
     def draw_confirm(self, width):

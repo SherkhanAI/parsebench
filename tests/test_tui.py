@@ -91,6 +91,8 @@ def test_local_plan_needs_confirmation(monkeypatch, tmp_path):
             await pilot.press("enter", "i", "n", "tab")
             assert app.query_one("#file").value == "invoice.png"
             await pilot.press("enter")
+            assert app.view == "thinking"
+            await app.planning.wait()
             assert app.view == "plan" and app.chosen == {"ppocr5_cpu"}
             await pilot.press("space", "enter")
             assert app.view == "plan" and not app.chosen
@@ -115,6 +117,7 @@ def test_quit_during_local_run_requires_confirmation(tmp_path, monkeypatch):
     async def check():
         app = tui.Arena(tmp_path)
         async with app.run_test(size=(80, 24)) as pilot:
+            await app.planning.wait()
             await pilot.press("enter", "enter", "q")
             assert app.busy and app.stopping and not stopped
             await pilot.press("q")
@@ -378,3 +381,51 @@ def test_space_pins_page_and_saves_assembled_document(two_models, monkeypatch):
     asyncio.run(check())
     # Page 0 pinned to the weaker model, page 1 auto-picked by score.
     assert target.read_text() == "Итого 9\n\nИтого 1250"
+
+
+def test_document_facts_drive_languages_and_plain_reasons(tmp_path):
+    from parsebench.docscan import DocFacts, inspect
+    from parsebench.recommender import ComboRecommendation
+    from parsebench.studio import model_name, why
+
+    assert DocFacts(pages=1, text_pages=1, scripts={"lat": 400, "cyr": 0}).languages == ["en"]
+    facts = DocFacts(pages=2, text_pages=2, scripts={"cyr": 500, "kk": 12, "lat": 20})
+    assert facts.languages == ["ru", "kk"] and facts.docs == "general"
+    photo = tmp_path / "чек.png"
+    photo.touch()
+    seen = inspect(photo)
+    assert seen.scanned and seen.docs == "scanned" and seen.languages == []
+    assert "эталона нет" in seen.summary()
+
+    def rec(cid, score, sec):
+        return ComboRecommendation(combo_id=cid, label=cid, est_ram_gb=1, est_sec_page=sec,
+                                   reason_ru="", bench_score=score)
+    fast, smart, new = rec("ppocr5_cpu", 82.9, 2), rec("qwen35_4b", 86.5, 25), rec("gemma4_1120", None, 30)
+    models = [fast, smart, new]
+    assert "самая быстрая" in why(fast, models, "сканы") and model_name("qwen35_4b") in why(fast, models, "сканы")
+    assert "самая точная" in why(smart, models, "сканы")
+    assert "не измерена" in why(new, models, "сканы")
+
+
+def test_choosing_a_document_shows_real_steps_then_plain_plan(tmp_path, monkeypatch):
+    from parsebench import tui
+
+    monkeypatch.chdir(tmp_path)
+    doc = tmp_path / "справка.png"
+    doc.touch()
+    monkeypatch.setattr(tui, "profile_hardware", lambda: HardwareProfile(
+        chip="Test CPU", ram_gb=8, backends={"onnx_cpu": True}))
+
+    async def check():
+        app = tui.Arena(doc)
+        async with app.run_test(size=(80, 24)) as pilot:
+            assert app.view == "thinking" and app.steps[0][0] == "Смотрю ваш документ"
+            await app.planning.wait()
+            await pilot.pause()
+            assert all(detail for _, detail in app.steps)
+            assert "Test CPU" in app.steps[1][1] and "только процессор" in app.steps[1][1]
+            assert app.view == "plan" and app.plan.intents["docs"] == "scanned"
+            plain = app.query_one("#data").render().plain
+            assert "Быстрый OCR на процессоре" in plain and "Почему:" in plain
+            assert app.query_one("#body").max_scroll_y == 0
+    asyncio.run(check())

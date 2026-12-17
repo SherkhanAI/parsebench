@@ -7,6 +7,7 @@ from typing import Any
 
 from rich import box
 from rich.console import Console, RenderableType
+from rich.markup import escape
 from rich.constrain import Constrain
 from rich.padding import Padding
 from rich.panel import Panel
@@ -295,10 +296,10 @@ def render_doctor_table(hw: dict[str, Any]) -> None:
     tbl.add_row("Свободно на диске", f"[{disk_clr}]{hw['disk_free_gb']:.0f} GB[/]", "Место под локальные веса моделей")
 
     b = hw["backends"]
-    tbl.add_row("Apple MLX (mlx-vlm)", _ok(b.get("mlx")), "Локальные VLM на Apple Silicon" if b.get("mlx") else "uv pip install 'parsebench[mlx]'")
-    tbl.add_row("DLA (torch)", _ok(b.get("torch_dla")), "Разметка страниц PP-DocLayoutV4" if b.get("torch_dla") else "uv pip install 'parsebench[torch]'")
-    tbl.add_row("Выпрямление (OpenCV)", _ok(b.get("opencv_quad")), "Quad Homography для кривых фото" if b.get("opencv_quad") else "uv pip install 'parsebench[cv]'")
-    tbl.add_row("Vision API (httpx)", _ok(b.get("openai_compat_api")), "OpenAI / OpenRouter / vLLM" if b.get("openai_compat_api") else "uv pip install 'parsebench[api]'")
+    tbl.add_row("Apple MLX (mlx-vlm)", _ok(b.get("mlx")), "Локальные VLM на Apple Silicon" if b.get("mlx") else escape("uv pip install 'parsebench[mlx]'"))
+    tbl.add_row("DLA (torch)", _ok(b.get("torch_dla")), "Разметка страниц PP-DocLayoutV4" if b.get("torch_dla") else escape("uv pip install 'parsebench[torch]'"))
+    tbl.add_row("Выпрямление (OpenCV)", _ok(b.get("opencv_quad")), "Quad Homography для кривых фото" if b.get("opencv_quad") else escape("uv pip install 'parsebench[cv]'"))
+    tbl.add_row("Vision API (httpx)", _ok(b.get("openai_compat_api")), "OpenAI / OpenRouter / vLLM" if b.get("openai_compat_api") else escape("uv pip install 'parsebench[api]'"))
 
     cached = hw.get("cached_presets") or []
     tbl.add_row(
@@ -363,11 +364,11 @@ def render_recommendation_panel(hw: dict[str, Any], plan: Any) -> None:
     if plan.excluded:
         heading("Исключены для вашего ПК")
         for ex in plan.excluded:
-            item("-", f"[bold {CREAM}]{ex.combo_id}[/] [{STONE}]{ex.reason_ru}[/]", CORAL)
+            item("-", f"[bold {CREAM}]{escape(ex.combo_id)}[/] [{STONE}]{escape(ex.reason_ru)}[/]", CORAL)
     if plan.notes_ru:
         heading("Заметки")
         for note in plan.notes_ru:
-            item("!", f"[{CREAM}]{note}[/]", AMBER)
+            item("!", f"[{CREAM}]{escape(note)}[/]", AMBER)
     clarify = getattr(plan, "clarify_ru", []) or []
     if clarify and plan.user_query:
         heading("Стоит уточнить", "спросите человека")

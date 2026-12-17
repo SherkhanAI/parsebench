@@ -3,7 +3,7 @@
 > Terminal & agent-native CLI optimizer for **Document Parsing** (`DLA × Rectification × OCR/VLM × Vision-Token Knobs`) — built with `<noun> <verb> --json` ergonomics inspired by `higgsfield-ai/cli`.
 
 ```text
-   ____   _    ____  ____  _____  ____  _____ _   _  ____ _   _   v0.4.0
+   ____   _    ____  ____  _____  ____  _____ _   _  ____ _   _   v0.5.0
   |  _ \ / \  |  _ \/ ___|| ____|| __ )| ____| \ | |/ ___| | | |
   | |_) / _ \ | |_) \___ \|  _|  |  _ \|  _| |  \| | |   | |_| |
   |  __/ ___ \|  _ < ___) | |___ | |_) | |___| |\  | |___|  _  |
@@ -16,35 +16,29 @@ Benchmark combinations on **your own private PDFs or scans** locally (Apple Sili
 
 ---
 
-## Install Globally
+## Install
 
-### Install this branch with uv
-
-The Textual interface and local CPU engine are included. The installer uses the
-public `feat/t1-intent-model` branch until these changes land on `main`.
+Python 3.11+ on macOS or Linux (Windows is not tested yet). The Textual UI and the CPU OCR
+engine are included, so the base install works without a GPU.
 
 ```bash
-uv tool install "git+https://github.com/SherkhanAI/parsebench.git@feat/t1-intent-model"
+uv tool install parsebench          # or: pipx install parsebench
 parsebench
 ```
 
-For Apple Silicon with MLX, layout detection and the optional API adapter, use
-this command instead. Use `--force` to replace an existing installation.
+On Apple Silicon, add the local vision models (MLX), layout detection and the
+OpenAI-compatible API adapter:
 
 ```bash
-uv tool install --python 3.12 "parsebench[all] @ git+https://github.com/SherkhanAI/parsebench.git@feat/t1-intent-model"
+uv tool install --python 3.12 "parsebench[all]"
 ```
 
-### macOS / Linux
+Latest code from GitHub instead of PyPI:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/SherkhanAI/parsebench/feat/t1-intent-model/install.sh | PARSEBENCH_REF=feat/t1-intent-model sh
-```
-
-### pip
-
-```bash
-python -m pip install "git+https://github.com/SherkhanAI/parsebench.git@feat/t1-intent-model"
+uv tool install --force "parsebench[all] @ git+https://github.com/SherkhanAI/parsebench.git@main"
+# or
+curl -fsSL https://raw.githubusercontent.com/SherkhanAI/parsebench/main/install.sh | sh
 ```
 
 ---
@@ -114,7 +108,7 @@ Model specs: `rules` (reference-free baseline), `mlx:<repo>` (any causal LM via 
 
 ## Agent-Native Mode (`--json` + `SKILL.md`)
 
-Every command supports `--json` for deterministic machine-readable stdout (zero banner / zero ANSI escapes), paired with [`skills/parsebench/SKILL.md`](./skills/parsebench/SKILL.md) and [`MODELS.md`](./MODELS.md) so **Claude Code, Antigravity, Cursor, and Codex** can orchestrate `parsebench` directly:
+Every command supports `--json` for deterministic machine-readable stdout (zero banner / zero ANSI escapes), paired with [`skills/parsebench/SKILL.md`](https://github.com/SherkhanAI/parsebench/blob/main/skills/parsebench/SKILL.md) and [`MODELS.md`](https://github.com/SherkhanAI/parsebench/blob/main/MODELS.md) so **Claude Code, Antigravity, Cursor, and Codex** can orchestrate `parsebench` directly:
 
 ```bash
 parsebench doctor --json
@@ -133,7 +127,7 @@ parsebench pipeline export .parsebench --winner --out ./ocr_service --json
 
 ## License
 
-Apache-2.0 — see [LICENSE](./LICENSE).
+Apache-2.0 — see [LICENSE](https://github.com/SherkhanAI/parsebench/blob/main/LICENSE).
 
 
 ## Эталон для сканов и фото
@@ -177,7 +171,7 @@ parsebench eval run docs/ -c ppocr5_cpu,pa<Tab>   # → paddle_bbox / paddle_qua
 parsebench --no-color eval run docs/   # или NO_COLOR=1 — для логов и CI
 ```
 
-Правила оформления CLI — в [DESIGN.md](DESIGN.md).
+Правила оформления CLI — в [DESIGN.md](https://github.com/SherkhanAI/parsebench/blob/main/DESIGN.md).
 
 ## Подбор по описанию задачи и интерактивная арена OCR
 

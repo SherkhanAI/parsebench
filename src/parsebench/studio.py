@@ -36,14 +36,14 @@ def limits(plan: RecommendationPlan) -> str:
 
 def pipeline_nodes(model: str, dpi: int, pdf: bool | None) -> tuple[str, ...]:
     spec = BUILTIN_PRESETS[model]
-    source = "PDF / фото" if pdf is None else f"PDF {dpi} DPI" if pdf else "Изображение"
+    source = "PDF или фото" if pdf is None else "Страницы PDF" if pdf else "Фото"
     if spec.adapter == "onnx_cpu":
-        return source, "Поиск строк", "PP-OCRv5 CPU", "Оценка"
+        return source, "Поиск строк", "Чтение строк", "Сравнение"
     reader = {"paddle": "PaddleOCR-VL", "qwen35": "Qwen 3.5", "granite": "Granite",
               "gemma4": "Gemma 4"}.get(model.split("_")[0], model)
     if spec.dla == "none":
-        return source, "Вся страница", reader, "Оценка"
-    return source, "LayoutV4", spec.rectify.upper(), reader, "Оценка"
+        return source, "Вся страница", reader, "Сравнение"
+    return source, "Разметка", "Выпрямление" if spec.rectify == "quad" else "Рамки блоков", reader, "Сравнение"
 
 
 def pipeline(nodes: tuple[str, ...], width: int, elapsed: float) -> Text:
@@ -81,3 +81,57 @@ def eval_args(plan: RecommendationPlan, doc, chosen: list[str], sample: int, roo
         if value is not None:
             args.extend((flag, str(value)))
     return args
+
+
+# Plain-language names for people who do not know model ids. The id stays visible, dimmed.
+MODEL_INFO = {
+    "ppocr5_cpu": ("Быстрый OCR на процессоре",
+                   "Классический распознаватель. Работает на любом компьютере, весит 13 MB."),
+    "qwen35_4b": ("Умная модель Qwen 3.5",
+                  "Нейросеть смотрит на страницу целиком и пишет текст. Точнее, но медленнее."),
+    "paddle_quad": ("Paddle с выпрямлением",
+                    "Находит блоки страницы, выпрямляет перекос и читает каждый блок."),
+    "paddle_bbox": ("Paddle по блокам",
+                    "Находит блоки страницы (текст, таблицы) и читает каждый отдельно."),
+    "paddle_whole": ("Paddle целой страницей", "Нейросеть PaddleOCR-VL читает страницу целиком, без разметки."),
+    "granite_500m": ("Лёгкая модель Granite",
+                     "Маленькая нейросеть IBM для документов: быстрее Qwen, точнее простого OCR."),
+    "gemma4_1120": ("Большая модель Gemma 4", "Универсальная нейросеть Google. На наших тестах ещё не измерена."),
+    "gemma4_280": ("Gemma 4, быстрый режим", "Универсальная нейросеть Google в облегчённом режиме."),
+    "openai_gpt4o_mini": ("GPT-4o mini, облако", "Облачная модель OpenAI. Страницы уйдут во внешний API."),
+}
+
+
+def model_name(model: str) -> str:
+    return MODEL_INFO.get(model, (model, ""))[0]
+
+
+def model_about(model: str) -> str:
+    return MODEL_INFO.get(model, ("", "Модель из каталога parsebench."))[1]
+
+
+def why(model, models, doc_kind: str) -> str:
+    """Why this model is on the list, compared with the other shown models."""
+    scored = [m for m in models if m.bench_score is not None]
+    if model.bench_score is None:
+        return "на наших тестах ещё не измерена. Проверим её прямо на вашем документе."
+    best = max(scored, key=lambda m: m.bench_score)
+    fastest = min(models, key=lambda m: m.est_sec_page)
+    if model is best and model is fastest:
+        return f"лучшая и самая быстрая на типе «{doc_kind}», {model.bench_score:.0f} из 100."
+    if model is best:
+        slow = f" Зато медленнее: ~{model.est_sec_page:g} с на страницу." if model.est_sec_page >= 10 else ""
+        return f"самая точная на типе «{doc_kind}», {model.bench_score:.0f} из 100.{slow}"
+    if model is fastest:
+        times = best.est_sec_page / max(model.est_sec_page, .1)
+        faster = f", в {times:.0f} раз быстрее, чем {model_name(best.combo_id)}" if times >= 2 else ""
+        return f"самая быстрая, ~{model.est_sec_page:g} с на страницу{faster}. Точность {model.bench_score:.0f} из 100."
+    return f"читает другим способом, полезно сравнить. Точность {model.bench_score:.0f} из 100."
+
+
+KIND_SHORT = {"forms": "справки и договоры", "scanned": "сканы", "photo": "фото с телефона",
+              "financial": "финансовые отчёты", "general": "обычные документы"}
+
+
+def kind_label(plan: RecommendationPlan) -> str:
+    return KIND_SHORT.get(plan.intents.get("docs", "general"), "документы")

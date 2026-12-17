@@ -4,13 +4,26 @@ build-backend = "hatchling.build"
 
 [project]
 name = "parsebench"
-version = "0.4.0"
+version = "0.5.0"
 description = "Interactive & agent-native CLI optimizer for Document Parsing (DLA x Rectification x OCR/VLM x Config Knobs)."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Sherkhan Umurzak" }]
 keywords = ["ocr", "document-parsing", "vlm", "dla", "evals", "cli", "mlx", "vllm"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Natural Language :: Russian",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Image Recognition",
+]
 dependencies = [
   "typer>=0.12.0",
   "rich>=13.7.0",
@@ -28,9 +41,18 @@ dependencies = [
   "huggingface-hub>=0.26.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/SherkhanAI/parsebench"
+Repository = "https://github.com/SherkhanAI/parsebench"
+Issues = "https://github.com/SherkhanAI/parsebench/issues"
+
 [project.optional-dependencies]
 tui = []  # compatibility with earlier install commands
-mlx = ["mlx>=0.20.0", "mlx-vlm>=0.1.0", "mlx-lm>=0.20.0"]
+mlx = [
+  "mlx>=0.20.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "mlx-vlm>=0.1.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "mlx-lm>=0.20.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
 torch = ["torch>=2.2.0", "torchvision", "transformers>=4.48.0", "huggingface-hub>=0.26.0"]
 cv = ["opencv-python-headless>=4.9.0", "numpy>=1.26.0"]
 api = ["httpx>=0.27.0"]
