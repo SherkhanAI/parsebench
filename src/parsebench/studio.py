@@ -13,7 +13,7 @@ EXAMPLES = (
     "Счета на русском, важна точность цифр, 3 страницы",
     "Қазақша құжаттар, ноутбук әлсіз, жылдам керек",
 )
-DOCS = {"scanned": "Сканы и фото", "financial": "Финансы", "general": "Документы"}
+DOCS = {"scanned": "Сканы", "photo": "Фото с телефона", "forms": "Справки и договоры", "financial": "Финансы", "general": "Документы"}
 PRIORITY = {"balanced": "Баланс", "fast": "Скорость", "accuracy": "Точность"}
 # A single explanatory sweep. Selection never waits for these cues.
 CUES = (0.0, .150, .275, .375)

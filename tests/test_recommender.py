@@ -48,9 +48,13 @@ def test_clarify_lists_defaulted_fields(hw):
     assert not _i(hw, "", languages=["ru"], docs="general", where="any").clarify_ru
 
 
-def test_kazakh_docs_exclude_models_without_kk(hw):
+def test_kazakh_docs_exclude_models_without_kk(hw, monkeypatch):
+    from parsebench import recommender
+
+    monkeypatch.setitem(recommender.MODEL_META["ppocr5_cpu"], "supports_kk", False)
     p = _i(hw, "", languages=["kk"], priority="fast", ram_gb=8)
-    assert "granite_500m" not in [s.combo_id for s in p.selected]
+    assert "ppocr5_cpu" not in [s.combo_id for s in p.selected]
+    assert any(e.combo_id == "ppocr5_cpu" and "казах" in e.reason_ru for e in p.excluded)
 
 
 def test_invalid_values():
@@ -91,3 +95,48 @@ def test_limits_and_emphasis_in_natural_queries(hw):
     assert p.sample_pages == 5 and p.max_latency_s is None
     assert _i(hw, "100 страниц").sample_pages == 16
     assert "tr" in _i(hw, "турецкие сканы").languages
+
+
+# ── Тип документа: порядок моделей по измеренному качеству bench_v2 ──────────
+
+@pytest.fixture(scope="module")
+def mac(hw) -> HardwareProfile:
+    """Мощный Mac со всеми движками — чтобы порядок зависел только от типа документов и приоритета."""
+    return hw.model_copy(update={"ram_gb": 24.0, "backends": {**hw.backends, "mlx": True, "mlx_lm": True,
+                                 "torch_dla": True, "opencv_quad": True, "onnx_cpu": True}})
+
+
+def _ids(p):
+    return [s.combo_id for s in p.selected]
+
+
+def test_doc_kind_from_text(mac):
+    assert _i(mac, "казахские справки и договоры").intents["docs"] == "forms"
+    assert _i(mac, "фото накладных с телефона").intents["docs"] == "photo"
+    assert _i(mac, "сканы плохого качества").intents["docs"] == "scanned"
+    assert _i(mac, "годовой отчёт с таблицами").intents["docs"] == "financial"
+    assert _i(mac, "", docs="forms").intents["docs"] == "forms"
+
+
+def test_accuracy_on_forms_puts_best_measured_model_first(mac):
+    p = _i(mac, "", docs="forms", languages=["kk"], priority="accuracy")
+    assert _ids(p)[0] == "qwen35_4b"
+    assert p.selected[0].bench_score > p.selected[1].bench_score
+
+
+def test_fast_prefers_cpu_engine(mac):
+    p = _i(mac, "", docs="forms", languages=["kk"], priority="fast")
+    assert _ids(p)[0] == "ppocr5_cpu"
+
+
+def test_photos_drop_paddle_bbox_and_never_pick_both_paddles(mac):
+    for q in ("фото договоров с телефона, точность важна", "сканы, качество важнее скорости", "годовые отчёты"):
+        ids = _ids(_i(mac, q))
+        assert not {"paddle_bbox", "paddle_quad"} <= set(ids), q
+    assert "paddle_bbox" not in _ids(_i(mac, "", docs="photo", priority="accuracy", languages=["ru"]))
+
+
+def test_every_selected_measured_model_reports_its_bench_score(mac):
+    p = _i(mac, "", docs="scanned", languages=["ru"])
+    assert all(s.bench_score is not None for s in p.selected if s.combo_id in ("qwen35_4b", "ppocr5_cpu"))
+    assert any("bench_v2" in n for n in p.notes_ru)

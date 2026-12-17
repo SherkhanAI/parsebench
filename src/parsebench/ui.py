@@ -344,6 +344,7 @@ def render_recommendation_panel(hw: dict[str, Any], plan: Any) -> None:
         heading("Рекомендованные комбинации", f"{n} шт.")
     tbl = make_table()
     tbl.add_column("ID", style=f"bold {AMBER}", no_wrap=True)
+    tbl.add_column("Балл", justify="right", no_wrap=True)
     tbl.add_column("RAM", justify="right", no_wrap=True)
     tbl.add_column("Скор.", justify="right", no_wrap=True)
     tbl.add_column("Кэш", no_wrap=True)
@@ -351,9 +352,11 @@ def render_recommendation_panel(hw: dict[str, Any], plan: Any) -> None:
 
     for r in plan.selected:
         cache_s = f"[{MINT}]готов[/]" if r.cached else f"[{STONE}]скачать[/]"
-        tbl.add_row(r.combo_id, f"~{r.est_ram_gb:.1f}G", f"~{r.est_sec_page:.0f}с", cache_s, r.reason_ru)
+        score = getattr(r, "bench_score", None)
+        score_s = f"[bold {MINT}]{score:.1f}[/]" if score is not None else f"[{STONE}]—[/]"
+        tbl.add_row(r.combo_id, score_s, f"~{r.est_ram_gb:.1f}G", f"~{r.est_sec_page:.0f}с", cache_s, r.reason_ru)
     for c in plan.custom_combos:
-        tbl.add_row(c.id, "-", "-", f"[{AMBER}]своя[/]", f"{c.label} ({c.model_id})")
+        tbl.add_row(c.id, "-", "-", "-", f"[{AMBER}]своя[/]", f"{c.label} ({c.model_id})")
     if n:
         print_table(tbl)
 

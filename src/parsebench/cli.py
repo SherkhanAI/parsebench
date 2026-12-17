@@ -285,11 +285,12 @@ def _summarize_runs(
     work_dir: Path,
     max_latency: float | None = None,
     min_num_f1: float | None = None,
+    languages: list[str] | None = None,
 ) -> tuple[list[dict], dict[str, ComboSpec], list[PageMeta], list[RunRecord]]:
-    if max_latency is None and min_num_f1 is None:  # report/export: те же ограничения, что при запуске
+    if languages is None and max_latency is None and min_num_f1 is None:  # report/export: те же ограничения, что при запуске
         saved = _read_run_meta(work_dir).get("settings", {})
         max_latency, min_num_f1 = saved.get("max_latency_s"), saved.get("min_num_f1")
-    languages = _read_run_meta(work_dir).get("settings", {}).get("languages") or ["ru", "kk"]
+    languages = languages or _read_run_meta(work_dir).get("settings", {}).get("languages") or ["ru", "kk"]
     manifest = [PageMeta.model_validate(m) for m in json.loads((work_dir / "manifest.json").read_text(encoding="utf-8"))]
     combos_list = [ComboSpec.model_validate(c) for c in json.loads((work_dir / "combos.json").read_text(encoding="utf-8"))]
     combos = {c.id: c for c in combos_list}
@@ -418,7 +419,7 @@ def doctor(
 def recommend(
     query: str = typer.Argument("", help="Задача своими словами, напр. 'сканы на казахском, до 10 сек'"),
     lang: str | None = typer.Option(None, "--lang", help="Языки документов через запятую: ru,kk,en,tr,uz", autocompletion=_complete_langs),
-    docs: str | None = typer.Option(None, "--docs", help="financial | scanned | general"),
+    docs: str | None = typer.Option(None, "--docs", help="forms (справки, договоры) | scanned | photo | financial | general"),
     priority: str | None = typer.Option(None, "--priority", help="fast | accuracy | balanced"),
     where: str | None = typer.Option(None, "--where", help="local (данные не уходят наружу) | cloud | any"),
     ram: float | None = typer.Option(None, "--ram", help="RAM целевой машины в GB (если не эта)"),
@@ -590,7 +591,7 @@ def eval_run(
     path: Path | None = typer.Argument(None, help="PDF, картинка или папка (если не указать — откроется выбор)"),
     lang: str | None = typer.Option(None, "--lang", help="Целевые языки, напр. ru,kk", rich_help_panel=O_DOCS, autocompletion=_complete_langs),
     sample: int | None = typer.Option(None, "--sample", "-n", help="Число отбираемых страниц", rich_help_panel=O_DOCS),
-    pages: str | None = typer.Option(None, "--pages", help="Конкретные страницы PDF, напр. 13,148", rich_help_panel=O_DOCS),
+    pages: str | None = typer.Option(None, "--pages", help="Страницы PDF, напр. 13,148 или all для всего PDF", rich_help_panel=O_DOCS),
     dpi: int | None = typer.Option(None, "--dpi", help="DPI рендеринга PDF [по умолчанию 150]", rich_help_panel=O_DOCS),
     workflow: str | None = typer.Option(None, "--workflow", "-w", help="Готовый сценарий (`parsebench workflow list`)", rich_help_panel=O_MODELS, autocompletion=_complete_workflows),
     combos: str | None = typer.Option(None, "--combos", "-c", help="ID комбинаций через запятую (Tab — подсказка)", rich_help_panel=O_MODELS, autocompletion=_complete_combos),
@@ -652,6 +653,23 @@ def eval_run(
         specs = resolve_combos(combo_names, config_path=config)
     except (ValueError, KeyError) as e:
         fail(f"Неизвестная комбинация: {e}", "Список: parsebench model list", as_json=as_json)
+    if pages and pages.strip().lower() == "all":
+        if not doc_path.is_file() or doc_path.suffix.lower() != ".pdf":
+            fail("Для --pages all нужен один PDF.", "Укажите файл PDF.", as_json=as_json)
+        import pypdfium2 as pdfium
+
+        try:
+            with pdfium.PdfDocument(str(doc_path)) as pdf:
+                n_sample = len(pdf)
+        except Exception as exc:
+            fail(f"Не удалось открыть PDF. {exc}", "Проверьте документ и защиту паролем.", as_json=as_json)
+        explicit = list(range(1, n_sample + 1))
+        settings["sample_pages"], sources["sample_pages"] = n_sample, "flag"
+    else:
+        try:
+            explicit = [int(x.strip()) for x in pages.split(",") if x.strip()] if pages else None
+        except ValueError:
+            fail("Некорректный список страниц.", "Укажите --pages 1,3 или --pages all.", as_json=as_json)
     if not as_json:
         parts = [f"языки {','.join(langs)}", f"страниц {n_sample}", f"DPI {dpi}"]
         if max_latency is not None:
@@ -666,7 +684,6 @@ def eval_run(
             ui_out(f"[{AMBER}]! Страницы будут отправлены во внешний API: {c.base_url or 'api.openai.com'} ({c.id})[/]")
         ui_out(f"[{STONE}]План: {out_line}" + (f"  (из: {src_note})" if src_note else "") + "[/]")
 
-    explicit = [int(x.strip()) for x in pages.split(",") if x.strip()] if pages else None
     manifest_file = out / "manifest.json"
     source_meta_file = out / ".source_meta.json"
     desired_meta = {
@@ -745,7 +762,8 @@ def eval_run(
         finally:
             job_file.unlink(missing_ok=True)
 
-    rows, _, _, _ = _summarize_runs(out, max_latency=max_latency, min_num_f1=min_num_f1)
+    summary = _summarize_runs(out, max_latency=max_latency, min_num_f1=min_num_f1, languages=langs)
+    rows = summary[0]
     decision = _decision(rows)
     (out / "run.json").write_text(json.dumps({
         "source": str(doc_path.resolve()),
@@ -756,7 +774,7 @@ def eval_run(
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     from parsebench.reporter import build_html_report
 
-    html_path = build_html_report(out, out / "report.html")
+    html_path = build_html_report(out, out / "report.html", summary=summary)
 
     if as_json:
         _emit_json({
@@ -787,11 +805,12 @@ def eval_report(
     """Пересобрать таблицу лидерборда и HTML A/B-арену из кэша."""
     if not (work_dir / "manifest.json").exists():
         fail(f"В папке {work_dir} нет результатов прогонов.", "Сначала запустите: parsebench eval run <документ>", as_json=as_json)
-    rows, _, _, _ = _summarize_runs(work_dir)
+    summary = _summarize_runs(work_dir)
+    rows = summary[0]
     from parsebench.reporter import build_html_report
 
     target = out_html or (work_dir / "report.html")
-    html_path = build_html_report(work_dir, target)
+    html_path = build_html_report(work_dir, target, summary=summary)
     if as_json:
         _emit_json({"work_dir": str(work_dir.resolve()), "report_html": str(html_path.resolve()), "winner": pick_winner(rows),
                     "decision": _decision(rows), "leaderboard": rows})

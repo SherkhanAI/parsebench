@@ -17,7 +17,7 @@ When the person describes their computer and task in words ("16 GB MacBook, Kaza
    | Parameter | Values | Typical phrases |
    |---|---|---|
    | `--lang` | `ru,kk,en,tr,uz` | language of the **documents**, not of the chat |
-   | `--docs` | `financial` · `scanned` · `general` | reports, invoices, tables · scans, phone photos, skewed pages · plain text |
+   | `--docs` | `forms` · `financial` · `scanned` · `photo` · `general` | certificates, forms, letters, contracts · reports, invoices, tables · scans, bad copies, print defects · phone photos, skewed pages · mixed |
    | `--priority` | `fast` · `accuracy` · `balanced` | "quality matters more than speed" → `accuracy`; weak/old/office PC → `fast` |
    | `--where` | `local` · `cloud` · `any` | bank, NDA, "no internet", "not cloud" → `local` |
    | `--ram` | GB | RAM of the machine that will run OCR, if it is not this one |

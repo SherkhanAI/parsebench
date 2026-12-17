@@ -204,3 +204,177 @@ def test_pipeline_sweep_does_not_shift_or_truncate_labels():
             assert all(name in frames[0].plain for name in nodes)
             assert all(row.cell_len <= 76 for row in frames[0].split("\n"))
             assert frames[0].spans != frames[-1].spans
+
+
+def test_guided_choices_and_finder(tmp_path, monkeypatch):
+    from parsebench import tui
+    from parsebench.dialogs import ChoiceDialog
+
+    monkeypatch.chdir(tmp_path)
+    doc = tmp_path / "Счёт 2026.pdf"
+    doc.touch()
+    picks = iter([None, doc])
+    monkeypatch.setattr(tui.outputs, "mac_dialog", lambda kind: next(picks))
+    monkeypatch.setattr(tui, "profile_hardware", lambda: HardwareProfile(
+        ram_gb=8, backends={"onnx_cpu": True}))
+
+    async def check():
+        app = tui.Arena(motion=False)
+        app.finder = True
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press("ctrl+p", "down", "down", "enter", "escape")
+            assert isinstance(app.screen, ChoiceDialog) and app.screen.current == "kk"
+            await pilot.resize_terminal(100, 30)
+            await pilot.press("enter", "home", "enter", "down", "enter")
+            await app.planning.wait()
+            assert app.plan.languages == ["kk"]
+            assert app.plan.intents["priority"] == "fast"
+            await pilot.press("o")
+            await app.workers.wait_for_complete()
+            assert app.view == "input" and app.doc is None
+            await pilot.press("ctrl+o")
+            await app.workers.wait_for_complete()
+            assert app.view == "confirm" and app.doc == doc
+            await pilot.press("a")
+            assert app.full and app.process is None
+            await pilot.press("a")
+            assert not app.full
+    asyncio.run(check())
+
+
+def test_save_selected_page_and_keep_existing_file(run, monkeypatch):
+    from parsebench import tui
+    from parsebench.dialogs import ChoiceDialog
+
+    existing = run / "итог.txt"
+    existing.write_text("старое содержимое")
+    monkeypatch.setattr(tui.outputs, "mac_dialog", lambda kind, name: existing)
+
+    async def check():
+        app = tui.Arena(run, motion=False)
+        app.finder = True
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press("right", "enter", "ctrl+s", "enter", "enter")
+            await pilot.pause()
+            assert isinstance(app.screen, ChoiceDialog)
+            assert app.screen.current == str(run / "итог-2.txt")
+            await pilot.press("enter")
+            await app.workers.wait_for_complete()
+            assert "Сохранено" in app.notice and not app.message
+            assert (run / "итог-2.txt").read_text() == "Итого 25"
+            assert existing.read_text() == "старое содержимое"
+    asyncio.run(check())
+
+
+def test_formats_and_incomplete_export(run):
+    from parsebench.outputs import export_text
+
+    snapshot = Snapshot.read(run)
+    model = "ppocr5_cpu"
+    assert export_text(snapshot, model, None, "txt") == "Итого 1250\n\nИтого 25"
+    assert export_text(snapshot, model, None, "md").count("## p.png") == 2
+    data = json.loads(export_text(snapshot, model, 1, "json"))
+    assert data["model"] == model and len(data["pages"]) == 1
+    assert data["pages"][0]["text"] == "Итого 25"
+    assert "Итого 1250" not in str(data)
+    del snapshot.results[(model, "0")]
+    with pytest.raises(ValueError, match="без результата"):
+        export_text(snapshot, model, None, "txt")
+
+
+def test_report_respects_limits_and_preserves_import(run, monkeypatch):
+    from parsebench.outputs import comparison_report
+
+    monkeypatch.chdir(run.parent)
+    original = run / "report.html"
+    original.write_text("предыдущий отчёт")
+    path = comparison_report(run)
+    html = path.read_text()
+    assert original.read_text() == "предыдущий отчёт" and path != original
+    data = json.loads(html.split('<script id="report-data" type="application/json">')[1].split("</script>")[0])
+    assert data["meta"]["winner_id"] is None
+    assert data["leaderboard"][0]["violations"]
+    assert not data["leaderboard"][0]["is_winner"]
+
+
+def test_all_pdf_pages_override_sample(tmp_path, monkeypatch):
+    from PIL import Image
+    from typer.testing import CliRunner
+    from parsebench import cli
+
+    source = tmp_path / "Три страницы.pdf"
+    image = Image.new("RGB", (120, 120), "white")
+    image.save(source, save_all=True, append_images=[image, image])
+    inspected = []
+
+    def inspect(path, out, sample, dpi, explicit, *args, **kwargs):
+        inspected.append((sample, explicit))
+        raise SystemExit(0)  # end the test before any OCR subprocess starts
+
+    monkeypatch.setattr(cli, "_inspect_or_fail", inspect)
+    result = CliRunner().invoke(cli.app, ["eval", "run", str(source), "-n", "1", "--pages", "all",
+                                         "-c", "ppocr5_cpu", "-o", str(tmp_path / "out"), "--json"])
+    assert result.exit_code == 0, result.output
+    assert inspected == [(3, [1, 2, 3])]
+
+
+@pytest.fixture
+def two_models(run):
+    """Second model is worse on page 0 and better on page 1."""
+    spec = BUILTIN_PRESETS["qwen35_4b"]
+    combos = json.loads((run / "combos.json").read_text()) + [spec.model_dump()]
+    (run / "combos.json").write_text(json.dumps(combos))
+    output = run / "runs" / spec.id
+    output.mkdir(parents=True)
+    for i, text in enumerate(["Итого 9", "Итого 1250"]):
+        rec = RunRecord(combo_id=spec.id, combo_hash=spec.cache_hash() + "-x4", page_id=str(i),
+                        page_sha256=str(i), text=text, elapsed_s=1)
+        (output / f"{i}.json").write_text(rec.model_dump_json())
+    return run
+
+
+def test_assembly_takes_best_page_and_respects_pins(two_models):
+    from parsebench.outputs import export_assembled
+
+    s = Snapshot.read(two_models)
+    picks = s.assembly({})
+    assert picks == {"0": "ppocr5_cpu", "1": "qwen35_4b"}
+    data = json.loads(export_assembled(s, picks, "json"))
+    assert [p["model"] for p in data["pages"]] == ["ppocr5_cpu", "qwen35_4b"]
+    assert export_assembled(s, picks, "txt") == "Итого 1250\n\nИтого 1250"
+    assert "· qwen35_4b" in export_assembled(s, picks, "md")
+    # A pin wins over the score; a pin on a failed page falls back to auto.
+    assert s.assembly({"1": "ppocr5_cpu"})["1"] == "ppocr5_cpu"
+    del s.results[("ppocr5_cpu", "1")]
+    assert s.assembly({"1": "ppocr5_cpu"})["1"] == "qwen35_4b"
+
+
+def test_space_pins_page_and_saves_assembled_document(two_models, monkeypatch):
+    from parsebench import tui
+
+    target = two_models / "сборка.txt"
+    monkeypatch.setattr(tui.outputs, "mac_dialog", lambda kind, name: target)
+
+    async def check():
+        app = tui.Arena(two_models, motion=False)
+        app.finder = True
+        async with app.run_test(size=(80, 24)) as pilot:
+            model = app.snapshot.rows[app.index]["combo_id"]
+            other = next(r["combo_id"] for r in app.snapshot.rows if r["combo_id"] != model)
+            await pilot.press("space")
+            assert app.pins == {"0": model}
+            await pilot.press("space")
+            assert app.pins == {}
+            # Take page 0 from the other model, keep page 1 on auto.
+            app.index = next(i for i, r in enumerate(app.snapshot.rows) if r["combo_id"] == other)
+            await pilot.press("space")
+            assert app.pins == {"0": other}
+            await pilot.press("ctrl+s")
+            await pilot.pause()
+            assert app.screen.current == "mix"
+            await pilot.press("enter", "enter")
+            await app.workers.wait_for_complete()
+            assert "Сохранено" in app.notice, app.message
+    asyncio.run(check())
+    # Page 0 pinned to the weaker model, page 1 auto-picked by score.
+    assert target.read_text() == "Итого 9\n\nИтого 1250"

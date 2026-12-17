@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 from pathlib import Path
@@ -31,7 +32,7 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "requires_local_mlx": True,
         "requires_dla": True,
         "requires_quad": True,
-        "role_ru": "Разметка PP-DocLayoutV4 + PaddleOCR-VL по блокам, выпрямление Quad; bench_ab: 84.4, цифры 95.5%, 7.4 с/стр. Выигрыша от Quad над BBox пока не измерено",
+        "role_ru": "Разметка PP-DocLayoutV4 + PaddleOCR-VL по блокам с выпрямлением Quad: лучший Paddle на фото под углом (88.0 против 72.0 у BBox, bench_v2), ~9 с/стр",
     },
     "paddle_bbox": {
         "min_ram_gb": 8.0,
@@ -45,7 +46,7 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "requires_local_mlx": True,
         "requires_dla": True,
         "requires_quad": False,
-        "role_ru": "Разметка PP-DocLayoutV4 + PaddleOCR-VL по прямоугольным блокам; bench_ab: 85.2, цифры 96.2%, 7.5 с/стр",
+        "role_ru": "Разметка PP-DocLayoutV4 + PaddleOCR-VL по прямоугольным блокам; bench_v2: 79.9 в среднем, наравне с лучшими на финотчётах (80.7), слаб на фото под углом (72.0); ~11 с/стр",
     },
     "ppocr5_cpu": {
         "min_ram_gb": 2.0,
@@ -60,7 +61,7 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "requires_onnx": True,
         "requires_dla": False,
         "requires_quad": False,
-        "role_ru": "CPU без GPU на любой ОС, 13 MB весов; bench_ab: 84.4, лучшие цифры (97.7%) и казахские буквы (98.8%), 1.3 с/стр; слабее в порядке чтения таблиц",
+        "role_ru": "CPU без GPU на любой ОС, 13 MB весов; bench_v2: 82.9 в среднем, лучшие цифры (91.4%), 1.4 с/стр — в 19 раз быстрее Qwen; слабее в порядке чтения таблиц",
     },
     "paddle_whole": {
         "min_ram_gb": 8.0,
@@ -88,7 +89,7 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "requires_local_mlx": True,
         "requires_dla": False,
         "requires_quad": False,
-        "role_ru": "Сильнейший по итогу на bench_ab (87.8; цифры 96.5%, буквы 96.6%), но 27 с/стр и 4.4 GB RAM",
+        "role_ru": "Самый точный на bench_v2 (86.5; казахские буквы 91.8%), особенно на бланках и плохих сканах, но ~26 с/стр и 4.4 GB RAM",
     },
     "granite_500m": {
         "min_ram_gb": 6.0,
@@ -96,13 +97,13 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "download_gb": 0.6,
         "est_sec_page": 5.5,
         "supports_ru": True,
-        "supports_kk": False,
+        "supports_kk": True,  # bench_v2: казахские буквы 82.2% — на уровне Paddle (83.8%)
         "supports_skew": False,
         "supports_tables": True,
         "requires_local_mlx": True,
         "requires_dla": False,
         "requires_quad": False,
-        "role_ru": "Ультра-лёгкий (500M, <1 GB RAM), идеален для слабых машин и EN/RU текстов",
+        "role_ru": "Лёгкий VLM (500M); bench_v2: 80.6 в среднем, хорош на чистых документах и фото (89.7), но ~19 с/стр",
     },
     "gemma4_1120": {
         "min_ram_gb": 20.0,
@@ -156,6 +157,7 @@ class ComboRecommendation(BaseModel):
     est_sec_page: float
     cached: bool = False
     reason_ru: str
+    bench_score: float | None = Field(None, description="Балл на bench_v2 для этого типа документов (None — не измерено)")
 
 
 class ExcludedCombo(BaseModel):
@@ -186,7 +188,60 @@ class RecommendationPlan(BaseModel):
 
 
 LANGS = ("ru", "kk", "en", "tr", "uz")
-DOCS = ("financial", "scanned", "general")
+DOCS = ("financial", "scanned", "general", "forms", "photo")
+# Тип документа -> группы bench_v2 (src/parsebench/data/doc_quality.json)
+DOC_KINDS = {"forms": ("forms",), "scan": ("scan",), "photo": ("photo",), "scan_photo": ("scan", "photo"),
+             "financial": ("financial",), "general": ("general",)}
+DOC_PROFILE_RU = {
+    "forms": "Справки, бланки, письма и договоры",
+    "scan": "Сканы, плохое качество, дефекты печати",
+    "photo": "Фото документов с телефона (перекос, перспектива)",
+    "scan_photo": "Сканы и фото с телефона",
+    "financial": "Финансовые отчёты и плотные таблицы (точность чисел)",
+    "general": "Смешанные документы",
+}
+_FORMS_WORDS = ("справк", "бланк", "договор", "письм", "заявлен", "приказ", "доверенн", "служебн", "анкет", "свидетельств",
+                "анықтама", "шарт", "хат", "өтініш", "бұйрық", "contract", "letter", "certificate", "form")
+_PHOTO_WORDS = ("фото", "телефон", "сфотограф", "камер", "крив", "угл", "перспектив", "сурет", "photo", "mobile", "camera", "skew")
+_REPORT_WORDS = ("отчет", "отчёт", "таблиц", "баланс", "ebitda", "есеп", "кесте", "report", "table")
+# Чем важнее скорость, тем сильнее штраф за секунды на страницу: score - LAMBDA * log10(с/стр)
+SPEED_PENALTY = {"fast": 8.0, "balanced": 3.0, "accuracy": 0.0}
+
+
+def _load_doc_quality() -> dict[str, Any]:
+    import json
+
+    path = Path(__file__).parent / "data" / "doc_quality.json"
+    return json.loads(path.read_text(encoding="utf-8"))["models"] if path.exists() else {}
+
+
+DOC_QUALITY = _load_doc_quality()
+
+
+def _doc_kind(intents: dict[str, Any], query: str, explicit_docs: str | None) -> str:
+    """Тип документов для выбора моделей. Явный --docs главнее; scanned уточняем по словам «фото»/«скан»."""
+    q = (query or "").casefold()
+    photo, scan = _has(q, _PHOTO_WORDS), _has(q, ("скан", "scan", "ксерокоп", "копи"))
+    if explicit_docs in ("forms", "photo", "financial", "general"):
+        return explicit_docs
+    if explicit_docs == "scanned" or intents["is_scan_photo"]:
+        if photo and scan:
+            return "scan_photo"
+        return "photo" if photo else "scan"
+    if _has(q, _FORMS_WORDS) and not _has(q, _REPORT_WORDS):
+        return "forms"
+    if intents["is_financial"]:
+        return "financial"
+    return "general"
+
+
+def bench_score(pid: str, kind: str) -> float | None:
+    per = DOC_QUALITY.get(pid)
+    if not per:
+        return None
+    vals = [per[k]["score"] for k in DOC_KINDS[kind] if k in per]
+    return round(sum(vals) / len(vals), 1) if vals else None
+
 PRIORITIES = ("fast", "accuracy", "balanced")
 WHERE = ("local", "cloud", "any")
 
@@ -196,7 +251,8 @@ class Intents(BaseModel):
     незаполненные поля parsebench берёт из текста запроса или из значений по умолчанию."""
 
     languages: list[str] | None = Field(default=None, description=f"Языки документов: подмножество {list(LANGS)}")
-    docs: str | None = Field(default=None, description="financial — отчёты, счета, таблицы; scanned — сканы и фото с телефона; general — обычный текст")
+    docs: str | None = Field(default=None, description="financial — отчёты, счета, таблицы; forms — справки, бланки, письма, договоры; "
+                             "scanned — сканы; photo — фото с телефона; general — смешанное")
     priority: str | None = Field(default=None, description="fast | accuracy | balanced")
     where: str | None = Field(default=None, description="local — данные нельзя отправлять наружу; cloud — можно API; any — не важно")
     ram_gb: float | None = Field(default=None, description="RAM машины, на которой будет работать OCR (если не эта)")
@@ -458,7 +514,7 @@ def _apply_explicit(intents: dict[str, Any], ex: Intents) -> set[str]:
         intents["languages"] = list(dict.fromkeys(ex.languages))
         given.add("languages")
     if ex.docs:
-        intents["is_scan_photo"] = ex.docs == "scanned"
+        intents["is_scan_photo"] = ex.docs in ("scanned", "photo")
         intents["is_financial"] = ex.docs == "financial"
         given.add("docs")
     if ex.priority:
@@ -528,7 +584,13 @@ def _apply_model(intents: dict[str, Any], from_text: set[str], query: str, keep_
 
 
 def _intent_summary(intents: dict[str, Any]) -> dict[str, Any]:
-    docs = "scanned" if intents["is_scan_photo"] else ("financial" if intents["is_financial"] else "general")
+    kind = intents.get("doc_kind")
+    if kind in ("forms", "photo", "financial", "general"):
+        docs = kind
+    elif kind in ("scan", "scan_photo"):
+        docs = "scanned"
+    else:
+        docs = "scanned" if intents["is_scan_photo"] else ("financial" if intents["is_financial"] else "general")
     priority = "fast" if intents["want_fast"] else ("accuracy" if intents["want_max_acc"] else "balanced")
     where = "local" if intents["want_local_only"] else ("cloud" if intents["want_cloud"] else "any")
     return {
@@ -562,6 +624,7 @@ def recommend_configuration(
         from_model, cloud_to_confirm = _apply_model(intents, from_text, query, keep_priority=priority_cmp)
         engine = "t1-local-model + rules"
     given = _apply_explicit(intents, explicit) if explicit else set()
+    intents["doc_kind"] = _doc_kind(intents, query, explicit.docs if explicit else None)
     if ram_override_gb is not None:
         given.add("ram_gb")
     if given:
@@ -629,20 +692,21 @@ def recommend_configuration(
             else:
                 excluded.append(ExcludedCombo(combo_id=pid, reason_ru=reason or "несовместимо"))
     else:
-        # Порядок кандидатов зависит от типа документов и приоритета
-        if intents["is_scan_photo"]:
-            candidate_order = ["paddle_quad", "ppocr5_cpu", "paddle_bbox", "qwen35_4b", "paddle_whole", "granite_500m", "gemma4_1120"]
-            doc_profile = "Сканы и фото с телефона (перекос, перспектива, тени)"
-        elif intents["is_financial"]:
-            candidate_order = ["paddle_quad", "ppocr5_cpu", "qwen35_4b", "gemma4_1120", "granite_500m"]
-            doc_profile = "Финансовые отчёты и плотные таблицы (точность чисел и знаков)"
-        elif intents["want_fast"]:
-            candidate_order = ["ppocr5_cpu", "paddle_quad", "granite_500m", "paddle_whole", "qwen35_4b"]
-            doc_profile = "Быстрый локальный парсинг (приоритет скорости и малого RAM)"
-        else:
-            candidate_order = ["paddle_quad", "ppocr5_cpu", "qwen35_4b", "granite_500m", "gemma4_1120"]
-            doc_profile = "Смешанные бизнес-документы (таблицы, текст, колонки)"
+        # Порядок кандидатов: измеренное качество на этом типе документов (bench_v2) минус штраф за скорость.
+        # Не измеренные модели идут после измеренных, в прежнем порядке.
+        kind = intents["doc_kind"]
+        doc_profile = DOC_PROFILE_RU[kind]
+        prio = "fast" if intents["want_fast"] else ("accuracy" if intents["want_max_acc"] else "balanced")
+        lam = SPEED_PENALTY[prio]
 
+        def utility(pid: str) -> float:
+            sec = (DOC_QUALITY.get(pid, {}).get("general", {}) or {}).get("sec_page") or MODEL_META[pid]["est_sec_page"]
+            return (bench_score(pid, kind) or 0.0) - lam * math.log10(max(sec, 0.5))
+
+        local_pool = [pid for pid in MODEL_META if pid in BUILTIN_PRESETS and pid not in ("openai_gpt4o_mini", "gemma4_280")]
+        measured = sorted((p for p in local_pool if bench_score(p, kind) is not None), key=utility, reverse=True)
+        fallback = [p for p in ("paddle_whole", "gemma4_1120") if p in local_pool and p not in measured]
+        candidate_order = measured + fallback
         max_models = 2 if intents["want_fast"] else (4 if (eff_ram >= 24.0 and intents["want_max_acc"]) else 3)
 
         # Документы уходят наружу только с явного разрешения: желание из текста или отсутствие MLX — не разрешение
@@ -657,6 +721,9 @@ def recommend_configuration(
                     break
                 if pid in selected_ids:
                     continue
+                twin = {"paddle_quad": "paddle_bbox", "paddle_bbox": "paddle_quad"}.get(pid)
+                if twin in selected_ids:
+                    continue  # одна и та же модель Paddle дважды не даёт сравнению новой информации
                 ok, reason = can_run_local(pid)
                 if not ok:
                     excluded.append(ExcludedCombo(combo_id=pid, reason_ru=reason or "не подходит под железо"))
@@ -699,8 +766,15 @@ def recommend_configuration(
 
     if needs_kk:
         notes.append("Включена проверка 9 казахских букв (ә, ғ, қ, ң, ө, ұ, ү, һ, і) — англо-китайские парсеры (TeleOCR) не рекомендуются.")
-    if intents["is_scan_photo"] and has_quad:
-        notes.append("Для перекошенных фото включено выпрямление блоков Quad; на текущем bench_ab его выигрыш над BBox не измерен — сравните оба на своих документах.")
+    if not intents["is_gemma_ab"]:
+        n_pages = sum((DOC_QUALITY.get("ppocr5_cpu", {}).get(k, {}) or {}).get("pages", 0) for k in DOC_KINDS[intents["doc_kind"]])
+        if n_pages:
+            notes.append(f"Порядок моделей — по измеренному качеству на похожих документах (bench_v2, {n_pages} стр.: "
+                         f"{DOC_PROFILE_RU[intents['doc_kind']].lower()}). На ваших документах проверьте через eval run.")
+    if intents["doc_kind"] in ("photo", "scan_photo") and has_quad:
+        q, b = bench_score("paddle_quad", "photo"), bench_score("paddle_bbox", "photo")
+        if q is not None and b is not None:
+            notes.append(f"Фото под углом: выпрямление Quad даёт {q} против {b} у BBox (bench_v2) — поэтому Paddle только в варианте Quad.")
     if hw.disk_free_gb > 0 and hw.disk_free_gb < 15.0:
         notes.append(f"Свободно всего {hw.disk_free_gb:.1f} GB на диске — избегайте скачивания тяжёлых 12B весов.")
 
@@ -716,6 +790,7 @@ def recommend_configuration(
                 est_sec_page=meta["est_sec_page"],
                 cached=pid in cached_set,
                 reason_ru=meta["role_ru"],
+                bench_score=None if intents["is_gemma_ab"] else bench_score(pid, intents["doc_kind"]),
             )
         )
 

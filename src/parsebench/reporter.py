@@ -14,6 +14,7 @@ import datetime as dt
 import hashlib
 import io
 import json
+import shlex
 from pathlib import Path
 from typing import Any
 
@@ -86,154 +87,14 @@ def _mean2(vals: list[float]) -> float | None:
     return round(sum(vals) / len(vals), 2)
 
 
-def _load_manifest(work_dir: Path) -> list[PageMeta]:
-    manifest_path = work_dir / "manifest.json"
-    if not manifest_path.exists():
-        raise FileNotFoundError(f"manifest.json not found in {work_dir}")
-    raw = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if not isinstance(raw, list):
-        raise ValueError(f"Expected JSON list in {manifest_path}")
-    pages: list[PageMeta] = []
-    for item in raw:
-        if not isinstance(item, dict):
-            continue
-        # Fill optional fields defensively if manifest came from an external tool
-        data = {
-            "width": 0,
-            "height": 0,
-            "image_sha256": "",
-            "page_type": "digital-clean" if item.get("gt_text") else "scanned",
-            **item,
-        }
-        pages.append(PageMeta.model_validate(data))
-    return pages
-
-
-def _load_combos(work_dir: Path) -> list[ComboSpec]:
-    combos_path = work_dir / "combos.json"
-    combos: list[ComboSpec] = []
-    seen: set[str] = set()
-    if combos_path.exists():
-        raw = json.loads(combos_path.read_text(encoding="utf-8"))
-        if isinstance(raw, list):
-            for item in raw:
-                if not isinstance(item, dict):
-                    continue
-                spec = ComboSpec.model_validate(item)
-                if spec.id not in seen:
-                    combos.append(spec)
-                    seen.add(spec.id)
-
-    # Also discover any extra combo directories in runs/ not listed in combos.json
-    runs_dir = work_dir / "runs"
-    if runs_dir.exists() and runs_dir.is_dir():
-        for sub in sorted(runs_dir.iterdir()):
-            if sub.is_dir() and sub.name not in seen:
-                combos.append(
-                    ComboSpec(
-                        id=sub.name,
-                        label=sub.name,
-                        dla="none",
-                        rectify="none",
-                        adapter="mlx_vlm",
-                        model_id=sub.name,
-                    )
-                )
-                seen.add(sub.name)
-    return combos
-
-
-def _load_runs(
-    work_dir: Path,
-    combos: list[ComboSpec],
-    pages: list[PageMeta],
-) -> dict[str, dict[str, dict[str, Any]]]:
-    """Load runs/<combo_id>/<page_id>.json into nested dict[combo_id][page_id]."""
-    runs_root = work_dir / "runs"
-    page_ids = {p.page_id for p in pages}
-    out: dict[str, dict[str, dict[str, Any]]] = {c.id: {} for c in combos}
-
-    for combo in combos:
-        cdir = runs_root / combo.id
-        if not cdir.exists() or not cdir.is_dir():
-            continue
-        for page in pages:
-            rpath = cdir / f"{page.page_id}.json"
-            if not rpath.exists():
-                continue
-            try:
-                raw = json.loads(rpath.read_text(encoding="utf-8"))
-                raw.setdefault("combo_id", combo.id)
-                raw.setdefault("combo_hash", combo.cache_hash())
-                raw.setdefault("page_id", page.page_id)
-                raw.setdefault("page_sha256", page.image_sha256)
-                rec = RunRecord.model_validate(raw)
-                out[combo.id][page.page_id] = {
-                    "combo_id": rec.combo_id,
-                    "page_id": rec.page_id,
-                    "status": rec.status,
-                    "error": rec.error,
-                    "elapsed_s": round(float(rec.elapsed_s), 2),
-                    "dla_ms": round(float(rec.dla_ms), 1),
-                    "gen_tokens": int(rec.gen_tokens),
-                    "gen_tps": round(float(rec.gen_tps), 1),
-                    "peak_ram_gb": round(float(rec.peak_ram_gb), 2) if rec.peak_ram_gb is not None else None,
-                    "blocks_count": int(rec.blocks_count),
-                    "text": rec.text or "",
-                    "scores": {
-                        "composite": rec.scores.composite,
-                        "one_minus_ned": rec.scores.one_minus_ned,
-                        "token_f1": rec.scores.token_f1,
-                        "num_f1": rec.scores.num_f1,
-                        "diacritic_f1": rec.scores.diacritic_f1,
-                    },
-                    "health": {
-                        "health_score": round(float(rec.health.health_score), 1),
-                        "flags": list(rec.health.flags),
-                        "short_flags": [_normalize_flag(f) for f in rec.health.flags],
-                        "loop_detected": bool(rec.health.loop_detected),
-                        "num_count": int(rec.health.num_count),
-                        "zlib_ratio": round(float(rec.health.zlib_ratio), 3),
-                        "ngram4_repeat_ratio": round(float(rec.health.ngram4_repeat_ratio), 3),
-                        "foreign_leak_ratio": round(float(rec.health.foreign_leak_ratio), 3),
-                        "target_script_ratio": round(float(rec.health.target_script_ratio), 3),
-                        "empty_or_refusal": bool(rec.health.empty_or_refusal),
-                        "truncated": bool(rec.health.truncated),
-                        "consensus_num_anomaly": bool(rec.health.consensus_num_anomaly),
-                    },
-                }
-            except Exception as exc:
-                out[combo.id][page.page_id] = {
-                    "combo_id": combo.id,
-                    "page_id": page.page_id,
-                    "status": "error",
-                    "error": f"Failed to parse run JSON: {exc}",
-                    "elapsed_s": 0.0,
-                    "dla_ms": 0.0,
-                    "gen_tokens": 0,
-                    "gen_tps": 0.0,
-                    "peak_ram_gb": None,
-                    "blocks_count": 0,
-                    "text": "",
-                    "scores": {
-                        "composite": None,
-                        "one_minus_ned": None,
-                        "token_f1": None,
-                        "num_f1": None,
-                        "diacritic_f1": None,
-                    },
-                    "health": {
-                        "health_score": 0.0,
-                        "flags": ["parse_error"],
-                        "short_flags": ["error"],
-                        "loop_detected": False,
-                        "num_count": 0,
-                    },
-                }
-
-        # Ignore unknown extra page files cleanly; manifest drives ordering
-        out[combo.id] = {pid: rec for pid, rec in out[combo.id].items() if pid in page_ids}
-    return out
+def _report_runs(combos: list[ComboSpec], records: list[RunRecord]) -> dict:
+    """Reuse the validated and rescored records shown in the terminal."""
+    runs = {c.id: {} for c in combos}
+    for rec in records:
+        item = rec.model_dump(exclude={"combo_hash", "page_sha256"})
+        item["health"]["short_flags"] = [_normalize_flag(f) for f in rec.health.flags]
+        runs[rec.combo_id][rec.page_id] = item
+    return runs
 
 
 def _compute_pareto_ids(rows: list[dict[str, Any]], metric_key: str) -> set[str]:
@@ -265,8 +126,8 @@ def _build_leaderboard(
     combos: list[ComboSpec],
     pages: list[PageMeta],
     runs: dict[str, dict[str, dict[str, Any]]],
-) -> tuple[list[dict[str, Any]], bool, str | None]:
-    """Aggregate per-combo leaderboard rows, determine GT availability, and pick Winner."""
+) -> tuple[list[dict[str, Any]], bool]:
+    """Collect extra display metrics. The CLI supplies the ranking and winner."""
     has_gt = any(bool(p.gt_text and p.gt_text.strip()) for p in pages)
     n_pages = len(pages)
     rows: list[dict[str, Any]] = []
@@ -349,29 +210,14 @@ def _build_leaderboard(
     for r in rows:
         r["pareto"] = r["id"] in pareto_ids
 
-    def _rank_key(r: dict[str, Any]) -> tuple[int, float, float, float]:
-        has_runs = 1 if r["pages_ok"] > 0 else 0
-        primary = float(r[primary_key]) if r[primary_key] is not None else -1.0
-        health = float(r["health"]) if r["health"] is not None else -1.0
-        neg_time = -(float(r["avg_time_s"]) if r["avg_time_s"] is not None else 99999.0)
-        return (has_runs, primary, health, neg_time)
-
-    rows.sort(key=_rank_key, reverse=True)
-
-    winner_id: str | None = None
-    if rows and rows[0]["pages_ok"] > 0:
-        winner_id = rows[0]["id"]
-        rows[0]["is_winner"] = True
-
-    return rows, has_gt_scores, winner_id
+    return rows, has_gt_scores
 
 
 def _safe_json_for_script(obj: Any) -> str:
     """Serialize JSON safely for inline <script> injection (prevents </script> breakouts)."""
     s = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
     return (
-        s.replace("</", "<\\/")
-        .replace("<!--", "<\\!--")
+        s.replace("<", "\\u003c")
         .replace("\u2028", "\\u2028")
         .replace("\u2029", "\\u2029")
     )
@@ -382,15 +228,26 @@ def _make_fingerprint(combos: list[ComboSpec], pages: list[PageMeta]) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:10]
 
 
-def build_html_report(work_dir: Path, out_html: Path) -> Path:
+def build_html_report(work_dir: Path, out_html: Path, *, summary=None) -> Path:
     """Build a standalone, single-file interactive HTML report from a parsebench work_dir."""
     work_dir = Path(work_dir)
     out_html = Path(out_html)
 
-    pages = _load_manifest(work_dir)
-    combos = _load_combos(work_dir)
-    runs = _load_runs(work_dir, combos, pages)
-    leaderboard, has_gt, winner_id = _build_leaderboard(combos, pages, runs)
+    from parsebench.cli import _summarize_runs, pick_winner
+
+    rows, specs, pages, records = summary or _summarize_runs(work_dir)
+    combos = list(specs.values())
+    runs = _report_runs(combos, records)
+    leaderboard, has_gt = _build_leaderboard(combos, pages, runs)
+    winner = pick_winner(rows)
+    winner_id = winner["combo_id"] if winner else None
+    by_id = {item["id"]: item for item in leaderboard}
+    leaderboard = []
+    for row in rows:
+        entry = by_id[row["combo_id"]]
+        entry["is_winner"] = entry["id"] == winner_id
+        entry["violations"] = row["violations"]
+        leaderboard.append(entry)
 
     pages_payload: list[dict[str, Any]] = []
     page_type_counts = {"digital-clean": 0, "scanned": 0, "dirty-cmap": 0}
@@ -422,6 +279,7 @@ def build_html_report(work_dir: Path, out_html: Path) -> Path:
             "fingerprint": _make_fingerprint(combos, pages),
             "has_gt": has_gt,
             "winner_id": winner_id,
+            "export_dir": shlex.quote(str(work_dir)),
             "page_count": len(pages),
             "combo_count": len(combos),
             "page_types": page_type_counts,
@@ -457,6 +315,7 @@ def _escape_html(text: str) -> str:
 _HTML_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="ru">
 <head>
+<meta name="parsebench-compare" content="1">
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light" />
@@ -1255,6 +1114,12 @@ select.ctrl {
   gap: 0.35rem;
 }
 
+.page-meta-list .chip, .flags-wrap .chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .ab-kpi-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1357,6 +1222,7 @@ select.ctrl {
 
 .code-pane-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -1380,6 +1246,8 @@ select.ctrl {
 }
 .code-pane-meta {
   display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.45rem;
   font-family: var(--mono);
@@ -1631,7 +1499,9 @@ select.ctrl {
   .ab-kpi-grid { grid-template-columns: 1fr; }
   .vote-bar { grid-template-columns: 1fr; }
   .mode-badge { display: none; }
-  .tab { padding: 0.38rem 0.65rem; font-size: 0.78rem; }
+  .tabs { flex-wrap: wrap; justify-content: center; }
+  .tab { padding: 0.38rem 0.48rem; font-size: 0.78rem; }
+  .tab .pill-count { display: none; }
 }
 </style>
 </head>
@@ -1648,19 +1518,19 @@ select.ctrl {
       </div>
       <div class="brand-text">
         <div class="brand-name">parse<span>bench</span></div>
-        <div class="brand-sub" id="brand-sub">loading…</div>
+        <div class="brand-sub" id="brand-sub">загрузка…</div>
       </div>
     </div>
 
     <nav class="tabs" role="tablist" aria-label="Разделы отчёта">
       <button class="tab on" role="tab" aria-selected="true" data-tab="leaderboard">
-        Leaderboard &amp; Pareto <span class="pill-count" id="tab-count-combos">0</span>
+        Результаты <span class="pill-count" id="tab-count-combos">0</span>
       </button>
       <button class="tab" role="tab" aria-selected="false" data-tab="ab">
-        Side-by-Side A vs B <span class="pill-count" id="tab-count-pages">0</span>
+        Сравнение A/B <span class="pill-count" id="tab-count-pages">0</span>
       </button>
       <button class="tab" role="tab" aria-selected="false" data-tab="arena">
-        Blind Arena <span class="pill-count" id="tab-count-votes">0</span>
+        Слепое сравнение <span class="pill-count" id="tab-count-votes">0</span>
       </button>
     </nav>
 
@@ -1690,7 +1560,7 @@ select.ctrl {
       </div>
       <div class="pareto-legend">
         <span class="leg-item"><i class="leg-dot" style="background:var(--accent)"></i> Winner</span>
-        <span class="leg-item"><i class="leg-dot" style="background:var(--ok)"></i> Pareto-Optimal</span>
+        <span class="leg-item"><i class="leg-dot" style="background:var(--ok)"></i> Оптимум по Парето</span>
         <span class="leg-item"><i class="leg-dot" style="background:var(--ink)"></i> Clean Run</span>
         <span class="leg-item"><i class="leg-dot" style="background:var(--bad)"></i> Health Flags / Errors</span>
       </div>
@@ -1736,12 +1606,12 @@ select.ctrl {
         </div>
       </div>
       <div class="field">
-        <label for="ab-combo-a">Combo A</label>
+        <label for="ab-combo-a">Модель A</label>
         <select id="ab-combo-a" class="ctrl"></select>
       </div>
-      <button class="btn swap-btn" id="ab-swap" title="Поменять A и B местами">⇄ Swap</button>
+      <button class="btn swap-btn" id="ab-swap" title="Поменять A и B местами">⇄ Поменять</button>
       <div class="field">
-        <label for="ab-combo-b">Combo B</label>
+        <label for="ab-combo-b">Модель B</label>
         <select id="ab-combo-b" class="ctrl"></select>
       </div>
     </div>
@@ -1770,7 +1640,7 @@ select.ctrl {
       <div class="outputs-head">
         <div class="seg" id="ab-view-seg" role="tablist">
           <button class="on" data-view="both">Вывод A vs B</button>
-          <button data-view="gt" id="ab-gt-tab">Ground Truth</button>
+          <button data-view="gt" id="ab-gt-tab">Эталон</button>
         </div>
         <div style="display:flex;align-items:center;gap:0.5rem;">
           <button class="btn btn-sm" id="ab-wrap-toggle">Перенос строк: вкл</button>
@@ -1835,7 +1705,7 @@ select.ctrl {
 
   const state = {
     tab: "leaderboard",
-    sortKey: META.has_gt ? "composite" : "health",
+    sortKey: null,
     sortDir: "desc",
     paretoMetric: META.has_gt ? "composite" : "health",
     abPageId: PAGES[0] ? PAGES[0].page_id : "",
@@ -2002,21 +1872,21 @@ select.ctrl {
   /* ---------- TAB 1: Winner Card ---------- */
   function renderWinnerCard() {
     const mount = document.getElementById("winner-mount");
-    const w = META.winner_id ? COMBO_MAP[META.winner_id] : LEADERBOARD[0];
+    const w = META.winner_id ? COMBO_MAP[META.winner_id] : null;
     if (!w) {
-      mount.innerHTML = `<div class="card"><div class="empty-state">Нет завершённых прогонов в <code>runs/</code>.</div></div>`;
+      mount.innerHTML = `<div class="card"><div class="empty-state">Нет победителя. Ни одна модель не завершила все страницы с заданными ограничениями.</div></div>`;
       return;
     }
 
-    const cmd = "parsebench pipeline export .parsebench --winner --out ./ocr_service";
+    const cmd = "parsebench pipeline export " + META.export_dir + " --winner --out ./ocr_service";
     const altCombo = LEADERBOARD.find(c => c.id !== w.id);
-    const primaryLabel = META.has_gt ? "Composite" : "Zero-Label Health";
+    const primaryLabel = META.has_gt ? "Composite" : "Health";
     const primaryVal = META.has_gt ? fmt(w.composite, 1) : fmt(w.health, 1);
     const secondLabel = META.has_gt ? "Num-F1" : "Флаги";
     const secondVal = META.has_gt
       ? fmt(w.num_f1, 1, "%")
-      : (w.flagged_pages === 0 ? "0 clean" : `${w.flagged_pages}/${w.pages_ok}`);
-    const thirdLabel = META.has_gt ? "Diacritics" : "Ок страниц";
+      : (w.flagged_pages === 0 ? "Нет" : `${w.flagged_pages}/${w.pages_ok}`);
+    const thirdLabel = META.has_gt ? "Диакритика" : "Готово страниц";
     const thirdVal = META.has_gt
       ? (w.diacritic_f1 !== null ? fmt(w.diacritic_f1, 1, "%") : "—")
       : `${w.pages_ok}/${w.pages_total}`;
@@ -2024,15 +1894,15 @@ select.ctrl {
     const flagEntries = Object.entries(w.flag_counts || {});
     const flagNote = flagEntries.length
       ? flagEntries.map(([k, n]) => `<span class="flag-pill">${esc(k)} ×${n}</span>`).join(" ")
-      : `<span class="chip ok">0 health flags</span>`;
+      : `<span class="chip ok">Нет предупреждений</span>`;
 
     mount.innerHTML = `
       <div class="card winner-card">
         <div class="winner-grid">
           <div>
             <div class="eyebrow">
-              <span>★ Recommended Winner</span>
-              ${w.pareto ? `<span class="chip accent">Pareto-Optimal</span>` : ""}
+              <span>★ ${META.has_gt ? "Победитель" : "Лидер по Health"}</span>
+              ${w.pareto ? `<span class="chip accent">Оптимум по Парето</span>` : ""}
               ${flagNote}
             </div>
             <h1 class="winner-title">${esc(w.label)}</h1>
@@ -2047,12 +1917,12 @@ select.ctrl {
               <div class="kpi-tile">
                 <div class="kpi-label">${primaryLabel}</div>
                 <div class="kpi-val accent">${primaryVal}</div>
-                <div class="kpi-sub">${META.has_gt ? "Health " + fmt(w.health, 1) : "без GT"}</div>
+                <div class="kpi-sub">${META.has_gt ? "Health " + fmt(w.health, 1) : "без эталона"}</div>
               </div>
               <div class="kpi-tile">
                 <div class="kpi-label">${secondLabel}</div>
                 <div class="kpi-val ok">${secondVal}</div>
-                <div class="kpi-sub">${META.has_gt ? "числа и %" : "Zero-Label"}</div>
+                <div class="kpi-sub">${META.has_gt ? "числа и %" : "диагностика"}</div>
               </div>
               <div class="kpi-tile">
                 <div class="kpi-label">${thirdLabel}</div>
@@ -2069,16 +1939,16 @@ select.ctrl {
 
           <div class="cmd-box">
             <div class="cmd-label">
-              <span>EXPORT PRODUCTION PIPELINE</span>
+              <span>ЭКСПОРТ ПАЙПЛАЙНА</span>
               <span>${esc(w.model_id)}</span>
             </div>
             <div class="cmd-line">
               <code><span class="prompt-sign">$</span>${esc(cmd)}</code>
-              <button class="btn btn-dark btn-sm" id="copy-winner-cmd">Copy</button>
+              <button class="btn btn-dark btn-sm" id="copy-winner-cmd">Копировать</button>
             </div>
             <div class="cmd-actions">
-              <span class="cmd-hint">Создаст standalone <code>pipeline.py</code> + <code>requirements.txt</code></span>
-              ${altCombo ? `<button class="btn btn-primary btn-sm" id="winner-compare-btn">Сравнить в A vs B →</button>` : ""}
+              <span class="cmd-hint">Создаст файлы <code>pipeline.py</code> + <code>requirements.txt</code></span>
+              ${altCombo ? `<button class="btn btn-primary btn-sm" id="winner-compare-btn">Сравнить модели →</button>` : ""}
             </div>
           </div>
         </div>
@@ -2103,7 +1973,7 @@ select.ctrl {
           { key: "num_f1", label: "Num-F1" },
           { key: "health", label: "Health" },
         ]
-      : [{ key: "health", label: "Zero-Label Health" }];
+      : [{ key: "health", label: "Health" }];
 
     seg.innerHTML = opts
       .map(o => `<button class="${state.paretoMetric === o.key ? "on" : ""}" data-metric="${o.key}">${o.label}</button>`)
@@ -2123,7 +1993,7 @@ select.ctrl {
     const tooltip = document.getElementById("pareto-tooltip");
     const wrap = document.getElementById("pareto-wrap");
     const metric = state.paretoMetric;
-    const metricLabels = { composite: "Composite Score", num_f1: "Num-F1 (%)", health: "Zero-Label Health" };
+    const metricLabels = { composite: "Composite Score", num_f1: "Num-F1 (%)", health: "Health" };
 
     const pts = LEADERBOARD.filter(
       r => r.pages_ok > 0 && r[metric] !== null && r[metric] !== undefined && r.avg_time_s !== null
@@ -2254,7 +2124,7 @@ select.ctrl {
           <div class="tt-row"><span>RAM</span><b>${c.peak_ram_gb != null ? fmt(c.peak_ram_gb, 2, " GB") : "—"}</b></div>
         </div>
         ${flags ? `<div class="tt-flags">${flags}</div>` : ""}
-        <div class="tt-hint">Клик → сравнить с победителем в A vs B</div>
+        <div class="tt-hint">Открыть результат</div>
       `;
 
       const rect = wrap.getBoundingClientRect();
@@ -2294,6 +2164,7 @@ select.ctrl {
     const dir = state.sortDir === "asc" ? 1 : -1;
 
     const sorted = [...LEADERBOARD].sort((a, b) => {
+      if (!key) return 0;  // preserve CLI order until a column is chosen
       if (key === "label") return a.label.localeCompare(b.label) * dir;
       if (key === "pipeline") return pipelineText(a).localeCompare(pipelineText(b)) * dir;
       const av = a[key];
@@ -2358,7 +2229,8 @@ select.ctrl {
         <tr class="${c.is_winner ? "winner-row" : ""}" data-combo-id="${esc(c.id)}">
           <td>
             <div class="combo-cell-name">
-              ${c.is_winner ? `<span class="chip accent">★ Winner</span>` : ""}
+              ${c.is_winner ? `<span class="chip accent">★ Победитель</span>` : ""}
+              ${(c.violations || []).map(v => `<span class="chip bad">${esc(v)}</span>`).join("")}
               ${!c.is_winner && c.pareto ? `<span class="chip ok">Pareto</span>` : ""}
               <span>${esc(c.label)}</span>
             </div>
@@ -2405,6 +2277,16 @@ select.ctrl {
 
   /* ---------- TAB 2: Side-by-Side A vs B ---------- */
   function initABControls() {
+    if (LEADERBOARD.length === 1) {
+      document.querySelector('[data-tab="ab"]').firstChild.textContent = "Текст по страницам ";
+      document.querySelector('[data-tab="arena"]').style.display = "none";
+      document.querySelector('[data-view="both"]').textContent = "Текст модели";
+      document.getElementById("ab-swap").style.display = "none";
+      document.getElementById("ab-combo-b").closest(".field").style.display = "none";
+      document.querySelector('label[for="ab-combo-a"]').textContent = "Модель";
+      document.getElementById("ab-kpi-sub").textContent = "Для сравнения добавьте вторую модель при запуске.";
+      document.getElementById("ab-kpi-grid").style.gridTemplateColumns = "1fr";
+    }
     const pageSel = document.getElementById("ab-page");
     const selA = document.getElementById("ab-combo-a");
     const selB = document.getElementById("ab-combo-b");
@@ -2547,8 +2429,8 @@ select.ctrl {
     }
 
     document.getElementById("ab-kpi-grid").innerHTML =
-      renderKpiCol("A", "col-a", comboA, recA, recB) +
-      renderKpiCol("B", "col-b", comboB, recB, recA);
+      renderKpiCol("A", "col-a", comboA, recA, LEADERBOARD.length > 1 ? recB : null) +
+      (LEADERBOARD.length > 1 ? renderKpiCol("B", "col-b", comboB, recB, recA) : "");
 
     // Output Tabs & Wrap
     const hasGtPage = Boolean(page.gt_text && page.gt_text.trim());
@@ -2585,7 +2467,8 @@ select.ctrl {
           </div>
           <div class="code-pane-meta">
             <span>${chars} симв.</span>
-            <button class="btn btn-dark btn-sm" data-copy-pane="${paneId}">Copy</button>
+            ${rec.status === "ok" ? `<button class="btn btn-dark btn-sm" data-save-pane="${paneId}">Скачать TXT</button>` : ""}
+            <button class="btn btn-dark btn-sm" data-copy-pane="${paneId}">Копировать</button>
           </div>
         </div>
         ${errBlock}
@@ -2599,22 +2482,33 @@ select.ctrl {
           <div class="code-pane-head">
             <div class="code-pane-title">
               <span class="chip ok">GT</span>
-              <span class="label-txt">Ground Truth · ${esc(page.source_file)} (стр. ${page.page_number})</span>
+              <span class="label-txt">Эталон · ${esc(page.source_file)} (стр. ${page.page_number})</span>
             </div>
             <div class="code-pane-meta">
               <span>${page.gt_text.length} симв. · ${page.gt_numbers} чисел</span>
-              <button class="btn btn-dark btn-sm" data-copy-pane="gt">Copy</button>
+              <button class="btn btn-dark btn-sm" data-copy-pane="gt">Копировать</button>
             </div>
           </div>
           <pre class="${wrapClass}">${esc(page.gt_text)}</pre>
         </div>
       </div>`;
     } else {
-      mount.innerHTML = `<div class="outputs-grid">
+      mount.innerHTML = `<div class="outputs-grid ${LEADERBOARD.length === 1 ? "single" : ""}">
         ${paneHtml("A", comboA ? comboA.label : state.abComboA, recA, "a")}
-        ${paneHtml("B", comboB ? comboB.label : state.abComboB, recB, "b")}
+        ${LEADERBOARD.length > 1 ? paneHtml("B", comboB ? comboB.label : state.abComboB, recB, "b") : ""}
       </div>`;
     }
+
+    mount.querySelectorAll("[data-save-pane]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const rec = btn.dataset.savePane === "a" ? recA : recB;
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([rec.text], {type: "text/plain;charset=utf-8"}));
+        link.download = rec.page_id + "-" + rec.combo_id + ".txt";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      });
+    });
 
     mount.querySelectorAll("[data-copy-pane]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -2993,7 +2887,7 @@ select.ctrl {
 
       if (e.key === "1") setTab("leaderboard");
       else if (e.key === "2") setTab("ab");
-      else if (e.key === "3") setTab("arena");
+      else if (e.key === "3" && LEADERBOARD.length > 1) setTab("arena");
       else if (state.tab === "arena" && state.arenaPair) {
         const k = e.key.toLowerCase();
         if (k === "a") recordArenaVote("X");
@@ -3014,6 +2908,18 @@ select.ctrl {
   renderLeaderboardTable();
   initABControls();
   initArenaControls();
+
+  function openLinkedComparison() {
+    const args = new URLSearchParams(location.hash.slice(1));
+    const a = args.get("a"), b = args.get("b"), page = args.get("page");
+    if (LEADERBOARD.length === 1 && a === LEADERBOARD[0].id) {
+      openCompare(a, null, page);
+    } else if (a && b && a !== b && COMBO_MAP[a] && COMBO_MAP[b]) {
+      openCompare(a, b, page);
+    }
+  }
+  openLinkedComparison();
+  window.addEventListener("hashchange", openLinkedComparison);
 })();
 </script>
 </body>

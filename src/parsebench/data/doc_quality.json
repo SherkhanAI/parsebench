@@ -1,0 +1,172 @@
+{
+ "source": "research/bench/RESULTS_v2.md (bench_v2, 45 стр. RU/KK, Apple M5, parsebench eval run)",
+ "kinds": {
+  "forms": "справки, бланки, письма, договоры",
+  "scan": "сканы, низкое качество, дефекты печати",
+  "photo": "фото с телефона под углом",
+  "financial": "годовые отчёты, таблицы, инфографика",
+  "general": "все 45 страниц"
+ },
+ "models": {
+  "granite_500m": {
+   "forms": {
+    "pages": 15,
+    "score": 79.6,
+    "kk": 73.3,
+    "sec_page": 10.7
+   },
+   "scan": {
+    "pages": 9,
+    "score": 84.6,
+    "kk": null,
+    "sec_page": 12.6
+   },
+   "photo": {
+    "pages": 4,
+    "score": 89.7,
+    "kk": 95.8,
+    "sec_page": 20.2
+   },
+   "financial": {
+    "pages": 17,
+    "score": 77.1,
+    "kk": 93.8,
+    "sec_page": 26.2
+   },
+   "general": {
+    "pages": 45,
+    "score": 80.6,
+    "kk": 82.2,
+    "sec_page": 16.4
+   }
+  },
+  "paddle_bbox": {
+   "forms": {
+    "pages": 15,
+    "score": 79.6,
+    "kk": 76.8,
+    "sec_page": 4.0
+   },
+   "scan": {
+    "pages": 9,
+    "score": 82.1,
+    "kk": null,
+    "sec_page": 9.7
+   },
+   "photo": {
+    "pages": 4,
+    "score": 72.0,
+    "kk": 87.5,
+    "sec_page": 14.8
+   },
+   "financial": {
+    "pages": 17,
+    "score": 80.7,
+    "kk": 93.9,
+    "sec_page": 12.7
+   },
+   "general": {
+    "pages": 45,
+    "score": 79.9,
+    "kk": 83.8,
+    "sec_page": 9.7
+   }
+  },
+  "paddle_quad": {
+   "forms": {
+    "pages": 15,
+    "score": 78.5,
+    "kk": 76.5,
+    "sec_page": 3.4
+   },
+   "scan": {
+    "pages": 9,
+    "score": 82.7,
+    "kk": null,
+    "sec_page": 8.5
+   },
+   "photo": {
+    "pages": 4,
+    "score": 88.0,
+    "kk": 88.3,
+    "sec_page": 9.4
+   },
+   "financial": {
+    "pages": 17,
+    "score": 80.2,
+    "kk": 91.0,
+    "sec_page": 13.1
+   },
+   "general": {
+    "pages": 45,
+    "score": 80.8,
+    "kk": 82.6,
+    "sec_page": 8.6
+   }
+  },
+  "ppocr5_cpu": {
+   "forms": {
+    "pages": 15,
+    "score": 82.0,
+    "kk": 76.5,
+    "sec_page": 0.8
+   },
+   "scan": {
+    "pages": 9,
+    "score": 87.2,
+    "kk": null,
+    "sec_page": 1.6
+   },
+   "photo": {
+    "pages": 4,
+    "score": 91.9,
+    "kk": 96.7,
+    "sec_page": 1.2
+   },
+   "financial": {
+    "pages": 17,
+    "score": 79.2,
+    "kk": 99.3,
+    "sec_page": 1.9
+   },
+   "general": {
+    "pages": 45,
+    "score": 82.9,
+    "kk": 86.1,
+    "sec_page": 1.2
+   }
+  },
+  "qwen35_4b": {
+   "forms": {
+    "pages": 15,
+    "score": 87.6,
+    "kk": 89.3,
+    "sec_page": 12.0
+   },
+   "scan": {
+    "pages": 9,
+    "score": 93.2,
+    "kk": null,
+    "sec_page": 41.0
+   },
+   "photo": {
+    "pages": 4,
+    "score": 92.2,
+    "kk": 93.3,
+    "sec_page": 30.2
+   },
+   "financial": {
+    "pages": 17,
+    "score": 80.6,
+    "kk": 95.4,
+    "sec_page": 27.4
+   },
+   "general": {
+    "pages": 45,
+    "score": 86.5,
+    "kk": 91.8,
+    "sec_page": 23.9
+   }
+  }
+ }
+}

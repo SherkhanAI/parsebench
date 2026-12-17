@@ -13,6 +13,7 @@ from pathlib import Path
 
 from rich.cells import set_cell_size
 from rich.text import Text
+from rich.style import Style
 from rich.table import Table
 from rich.console import Group
 from textual import events, work
@@ -20,7 +21,8 @@ from textual.app import App, ComposeResult
 from textual.containers import Vertical, VerticalScroll
 from textual.widgets import Input, Static
 
-from parsebench import __version__, studio
+from parsebench import __version__, outputs, studio
+from parsebench.dialogs import ChoiceDialog
 from parsebench.arena import Snapshot, fingerprint, number_delta
 from parsebench.docinput import CONVERTIBLE_EXTS, DOC_EXTS, check_input, normalize_path
 from parsebench.hardware import profile_hardware
@@ -56,11 +58,21 @@ def shortcuts(*pairs: tuple[str, str]) -> Text:
     return Text("  ").join(line((key, f"bold {AMBER}"), (" " + hint, CREAM)) for key, hint in pairs)
 
 
+def clickable(label: Text, action: str) -> Text:
+    label.stylize(Style(meta={"@click": "app." + action}))
+    return label
+
+
+def actions(*items: tuple[str, str]) -> Text:
+    return Text("  ").join(clickable(Text(f" {title} ", f"bold {AMBER} on {SELECT}"), action)
+                           for title, action in items)
+
+
 class TaskInput(Input):
     """Printable keys including Q and / always belong to the description."""
 
     def on_key(self, event: events.Key):
-        if event.key in ("tab", "up", "down", "ctrl+o"):
+        if event.key in ("tab", "up", "down", "ctrl+o", "ctrl+p", "ctrl+l"):
             event.stop()
             event.prevent_default()
             self.app.task_key(event.key)
@@ -68,6 +80,11 @@ class TaskInput(Input):
 
 class PathInput(Input):
     def on_key(self, event: events.Key):
+        if event.key in ("ctrl+o", "ctrl+f"):
+            event.stop()
+            event.prevent_default()
+            self.app.action_browse("folder" if event.key == "ctrl+f" else "file")
+            return
         if event.key != "tab":
             return
         event.stop()
@@ -100,7 +117,8 @@ class Arena(App):
     #file > .input--cursor, #task > .input--cursor {{ background: {AMBER}; color: {BG}; }}
     #file > .input--placeholder, #task > .input--placeholder {{ color: {STONE}; }}
     #keys {{ height: 2; border-top: solid {BORDER}; }}
-    #message {{ height: auto; color: {CORAL}; }}
+    #message {{ height: auto; max-height: 2; color: {CORAL}; }}
+    #tools {{ height: auto; }}
     """
     BINDINGS = [("ctrl+c", "leave", "Выход")]
     ENABLE_COMMAND_PALETTE = False
@@ -108,9 +126,16 @@ class Arena(App):
 
     def __init__(self, path: Path | None = None, *, motion: bool = True):
         super().__init__(ansi_color="NO_COLOR" in os.environ)
+        self.report_path = None
         self.initial = path
+        self.explicit = None
+        self.full = False
+        self.finder = sys.platform == "darwin"
+        self.choosing = False
+        self.notice = ""
         self.doc = None
         self.items = []
+        self.labels = {}
         self.query_text = ""
         self.example = 0
         self.introduced = False
@@ -121,6 +146,7 @@ class Arena(App):
         self.stage = ""
         self.return_view = "home"
         self.local_page = False
+        self.pins: dict[str, str] = {}
         self.view = "home"
         self.message = ""
         self.index = self.page = 0
@@ -142,10 +168,13 @@ class Arena(App):
                 yield TaskInput(placeholder=studio.EXAMPLES[0], id="task", max_length=1200)
                 yield PathInput(placeholder="Путь к PDF, фото, папке документов или прогону", id="file")
                 yield Static(id="data")
+            yield Static(id="tools")
             yield Static(id="message", markup=False)
             yield Static(id="keys")
 
     def on_mount(self):
+        for name in ("#intro", "#data", "#tools"):
+            self.query_one(name, Static).auto_links = False
         self.set_interval(2, self.poll)
         self.set_interval(1, self.tick)
         self.frames = self.set_interval(.05, self.animate_stage, pause=True)
@@ -190,6 +219,10 @@ class Arena(App):
         self.cue_start = 0.0
         self.explain = False
         self.doc = None
+        self.report_path = None
+        self.explicit = None
+        self.full = False
+        self.notice = ""
         self.view, self.root, self.snapshot, self.stamp = "home", None, None, None
         self.local_page = False
         self.index = self.page = 0
@@ -198,14 +231,28 @@ class Arena(App):
         folders = [cache, *cache.glob("*")]
         reports = [p for p in folders if (p / "combos.json").is_file() and (p / "manifest.json").is_file()]
         self.items = sorted(reports, key=lambda p: p.stat().st_mtime, reverse=True)[:3]
+        self.labels = {}
+        for report in self.items:
+            try:
+                meta = json.loads((report / "run.json").read_text(encoding="utf-8"))
+                source = Path(meta.get("source", "")).name
+                winner = meta["decision"].get("winner") or "нет победителя"
+                when = time.strftime("%d.%m %H:%M", time.localtime((report / "run.json").stat().st_mtime))
+                self.labels[report] = f"{when}   {source or report.name}   ·   {winner}"
+            except (OSError, KeyError, TypeError, ValueError, AttributeError):
+                self.labels[report] = report.name
         self.items += discover_documents(Path.cwd(), limit=4)
         self.paint()
         self.query_one("#task", Input).focus()
 
     def task_key(self, key):
         task = self.query_one("#task", Input)
-        if key == "ctrl+o":
-            self.ask_path("home")
+        if key == "ctrl+p":
+            self.action_answers()
+        elif key == "ctrl+o":
+            self.action_browse("file")
+        elif key == "ctrl+l":
+            self.action_manual()
         elif key == "tab":
             self.index = 0
             task.value = studio.EXAMPLES[self.example % len(studio.EXAMPLES)]
@@ -217,6 +264,7 @@ class Arena(App):
 
     def ask_path(self, origin):
         self.return_view = origin
+        self.notice = ""
         self.view, self.message = "input", ""
         self.query_one("#file", Input).value = ""
         self.paint()
@@ -225,10 +273,11 @@ class Arena(App):
     def open_path(self, path):
         try:
             doc = check_input(normalize_path(path))
-            self.message = ""
+            self.message = self.notice = ""
             if self.view == "input" and self.return_view == "plan":
                 if (doc / "combos.json").is_file():
                     raise ValueError("Выберите исходный документ или папку документов.")
+                self.full = False
                 self.doc = doc.resolve()
                 self.view = "confirm"
                 self.paint()
@@ -236,9 +285,11 @@ class Arena(App):
             self.index = self.page = 0
             if (doc / "combos.json").is_file():
                 self.root, self.stamp = doc, fingerprint(doc)
+                self.pins = {}
                 self.snapshot = Snapshot.read(doc)
                 self.view = "results"
             else:
+                self.full = False
                 self.doc = doc.resolve()
                 self.begin_plan(self.query_one("#task", Input).value.strip())
                 return
@@ -249,7 +300,8 @@ class Arena(App):
             self.message = f"x {str(exc).splitlines()[0]}  Проверьте путь и данные."
             self.paint()
 
-    def begin_plan(self, query):
+    def begin_plan(self, query, explicit=None):
+        self.explicit = explicit
         self.query_text = query
         self.index = 0
         self.stage = "Проверяю память и доступные движки"
@@ -264,8 +316,8 @@ class Arena(App):
             self.hardware = self.hardware or await asyncio.to_thread(profile_hardware)
             self.stage = "Разбираю задачу и подбираю модели"
             self.paint()
-            explicit = Intents(where="local") if self.query_text else Intents(
-                where="local", languages=["ru", "kk"], sample_pages=3)
+            explicit = self.explicit or (Intents(where="local") if self.query_text else Intents(
+                where="local", languages=["ru", "kk"], sample_pages=3))
             plan = await asyncio.to_thread(recommend_configuration, self.hardware,
                                            query=self.query_text, explicit=explicit)
             self.plan = plan
@@ -273,7 +325,7 @@ class Arena(App):
                            in ("mlx_vlm", "onnx_cpu")][:3]
             self.chosen = {m.combo_id for m in self.models}
             self.sample = plan.sample_pages
-            self.explain = bool(self.motion and self.query_text and not self.introduced)
+            self.explain = bool(self.motion and self.query_text and not self.introduced and not self.explicit)
             self.introduced |= self.explain
             self.view = "plan"
             self.start_cue()
@@ -285,7 +337,7 @@ class Arena(App):
             self.paint()
 
     def poll(self):
-        if self.root and not self.reading:
+        if self.root and not self.reading and not self.choosing:
             self.refresh_run()
 
     @work(exclusive=True, group="read")
@@ -311,6 +363,7 @@ class Arena(App):
         model = self.snapshot.rows[self.index]["combo_id"] if self.snapshot else None
         self.index = next((i for i, r in enumerate(snapshot.rows) if r["combo_id"] == model), 0)
         self.page = min(self.page, len(snapshot.pages) - 1)
+        self.report_path = None
         self.stamp, self.snapshot = stamp, snapshot
         self.message = ""
         self.paint()
@@ -350,10 +403,20 @@ class Arena(App):
         self.query_one("#intro", Static).update(intro)
         self.query_one("#data", Static).update(data)
         self.query_one("#keys", Static).update(keys)
+        tools = self.query_one("#tools", Static)
+        tools.display = False
+        if self.snapshot and self.view in ("detail", "results") and not self.busy:
+            tools.update(self.output_actions())
+            tools.display = True
+        elif self.view == "plan" and (not self.explain or time.monotonic() - self.cue_start >= studio.INTRO_TIME):
+            tools.update(actions(("P  Выбрать ответы", "answers"),
+                                 ("O  Сменить файл" if self.doc else "O  Открыть файл", "browse('file')"),
+                                 ("Enter  Далее", "next_step")))
+            tools.display = True
         msg = self.query_one("#message", Static)
         message = "Остановить свой прогон и выйти? Нажмите Q ещё раз." if self.stopping else self.message
-        msg.display = bool(message)
-        msg.update(message)
+        msg.display = bool(message or self.notice)
+        msg.update(Text(message, CORAL) if message else Text(self.notice, MINT))
 
     def draw_home(self, width):
         head = Text()
@@ -368,9 +431,9 @@ class Arena(App):
                 head.append("  ").append(logo).append("\n")
         head.append("\nЧто нужно распознать?  ", f"bold {CREAM}")
         head.append("Укажите язык, тип документов и приоритет.", STONE)
-        info = Text("  Enter  ", AMBER).append("подобрать модели", CREAM)
-        info.append("    Tab  ", AMBER).append("пример запроса", CREAM)
-        info.append("    Ctrl+O  ", AMBER).append("файл", CREAM)
+        info = actions(("Ctrl+P  Выбрать ответы", "answers"),
+                       ("Ctrl+O  Finder" if self.finder else "Ctrl+O  Файл", "browse('file')"),
+                       ("Ctrl+L  Ввести путь", "manual"))
         if self.doc:
             info.append("\n\nПрикреплено   ", MINT).append(self.doc.name, CREAM)
         elif self.items:
@@ -379,9 +442,9 @@ class Arena(App):
             start = max(0, self.index - count)
             for i, path in enumerate(self.items[start:start + count], start + 1):
                 kind = "Прогон" if path.is_dir() else path.suffix[1:].upper()
-                info.append("\n").append(selected(line((f"{kind:9}", STONE), (path.name, CREAM)),
-                                                  self.index == i, width))
-        return head, info, shortcuts(("Enter", "открыть" if self.index else "продолжить"),
+                info.append("\n").append(clickable(selected(line((f"{kind:9}", STONE), (self.labels.get(path, path.name), CREAM)),
+                                                             self.index == i, width), f"recent({i})"))
+        return head, info, shortcuts(("Enter", "открыть" if self.index else "продолжить"), ("Tab", "пример"),
                                       ("Esc", "назад" if self.doc else "выход"))
 
     def thinking_title(self):
@@ -394,7 +457,9 @@ class Arena(App):
         head = Text("\nВставьте путь или перетащите документ в окно.\n")
         if self.return_view == "plan":
             head.append("  " + "  ·  ".join(self.selected_ids()), MINT)
-        return head, Text(), shortcuts(("Tab", "дополнить"), ("Enter", "открыть"), ("Esc", "назад"))
+        buttons = actions(("Ctrl+O  Файл в Finder", "browse('file')"),
+                          ("Ctrl+F  Папка в Finder", "browse('folder')")) if self.finder else Text()
+        return head, buttons, shortcuts(("Tab", "дополнить"), ("Enter", "открыть"), ("Esc", "назад"))
 
     def selected_ids(self):
         return [m.combo_id for m in self.models if m.combo_id in self.chosen]
@@ -447,10 +512,13 @@ class Arena(App):
             spec = BUILTIN_PRESETS[m.combo_id]
             backend = "CPU" if spec.adapter == "onnx_cpu" else "MLX"
             rows.append(selected(line(mark, (f"{m.combo_id:19}", CREAM), (f"{backend:6}", AMBER),
+                                      (f"балл {m.bench_score:g}    " if m.bench_score is not None else "балл —    ", MINT),
                                       (f"~{m.est_sec_page:g} с/стр    ~{m.est_ram_gb:g} GB", STONE)), self.index == i, width))
         if not rows:
             reason = plan.excluded[0].reason_ru if plan.excluded else "Проверьте parsebench doctor."
             rows.append(Text("Нет подходящих моделей. " + reason, CORAL))
+        for i in range(len(self.models)):
+            clickable(rows[i], f"choose_model({i})")
         info = Text("\n").join(rows)
         if self.models:
             model = self.models[self.index]
@@ -469,12 +537,17 @@ class Arena(App):
     def draw_confirm(self, width):
         head = Text("\nЗапустить локальную оценку?\n", f"bold {AMBER}")
         info = Text(f"  {self.doc}\n\n  {', '.join(self.selected_ids())}\n")
-        info.append(f"  {' + '.join(self.plan.languages).upper()}   ·   до {self.sample} стр.   ·   {self.plan.dpi} DPI\n")
+        scope = "весь PDF" if self.full else f"до {self.sample} стр."
+        info.append(f"  {' + '.join(self.plan.languages).upper()}   ·   {scope}   ·   {self.plan.dpi} DPI\n")
+        if self.doc.suffix.lower() == ".pdf":
+            info.append("\n").append(actions(("A  Вернуться к выборке" if self.full else "A  Распознать весь PDF", "full_pdf")))
+            info.append("\nВесь PDF может занять больше времени и места.\n", STONE)
         if studio.limits(self.plan):
             info.append("  " + studio.limits(self.plan) + "\n", AMBER)
         if self.plan.min_num_f1 is not None:
             info.append("  Для Num-F1 нужен эталон или текстовый слой PDF.\n", STONE)
         info.append("\nВеса могут загрузиться из Hugging Face.\nДля результатов будет создана папка .parsebench/arena-*.", STONE)
+        info.append("\n\n").append(actions(("Запустить", "confirm_run"), ("Сменить файл", "browse('file')")))
         return head, info, shortcuts(("Enter", "запустить"), ("Esc", "назад"))
 
     def draw_results(self, width):
@@ -520,7 +593,7 @@ class Arena(App):
                         (f" {metric(score):>5}   {metric(num, '%'):>6}", CREAM),
                         (f" {metric(seconds):>6} {metric(ram):>6} {ok:5}", STONE),
                         (f" {errors:3}", CORAL if errors else STONE))
-            rows.append(selected(item, i == self.index, width))
+            rows.append(clickable(selected(item, i == self.index, width), f"choose_model({i})"))
         body = Text("\n").join(rows)
         p = s.pages[self.page]
         records = s.series(model)
@@ -528,6 +601,14 @@ class Arena(App):
         body.append("\n\n")
         body.append(f"Страница {self.page + 1}/{len(records)}  ", f"bold {AMBER}")
         body.append(p.page_id, CREAM)
+        if len(s.rows) > 1 and not self.busy:
+            pick = s.assembly(self.pins)[p.page_id]
+            pinned = self.pins.get(p.page_id) == pick
+            body.append("   В документ  ", STONE)
+            body.append(set_cell_size(pick or "—", 16).rstrip(), f"bold {MINT}" if pick == model else CREAM)
+            body.append("  выбрано" if pinned else "  авто", MINT if pinned else STONE)
+            if pick != model and r and r.status == "ok":
+                body.append("   Пробел  взять эту", AMBER)
         if r and r.health.truncated:
             body.append("   ! Лимит токенов", CORAL)
         body.append("\n")
@@ -612,12 +693,17 @@ class Arena(App):
 
     def on_input_submitted(self, event: Input.Submitted):
         raw = event.value.strip()
+        if self.choosing:
+            return
         if self.view == "input" and event.input.id == "file":
             if raw:
                 self.open_path(raw)
         elif self.view == "home" and event.input.id == "task":
             if self.index:
                 self.open_path(self.items[self.index - 1])
+            elif raw.strip("'\"").startswith(("/", "~/", "./", "../", "file://")):
+                event.input.value = ""
+                self.open_path(raw)
             elif raw or self.doc:
                 self.begin_plan(raw)
             else:
@@ -625,6 +711,8 @@ class Arena(App):
 
     def on_key(self, event: events.Key):
         key = event.key
+        if isinstance(self.screen, ChoiceDialog) or self.choosing:
+            return
         if self.view in ("home", "input") and key != "escape":
             return
         self.cue_start = 0.0
@@ -634,7 +722,7 @@ class Arena(App):
             self.action_leave()
             return
         self.stopping = False
-        self.message = ""
+        self.message = self.notice = ""
         if key == "escape":
             if self.view == "detail":
                 self.view = "results"
@@ -648,6 +736,12 @@ class Arena(App):
                 return
             else:
                 self.home()
+        elif self.view == "plan" and key in ("p", "з"):
+            self.action_answers()
+            return
+        elif self.view in ("plan", "confirm") and key in ("o", "ctrl+o", "щ"):
+            self.action_browse("file")
+            return
         elif self.view == "plan" and key in ("e", "у"):
             self.index = 0
             self.view = "home"
@@ -661,19 +755,23 @@ class Arena(App):
                 self.chosen.symmetric_difference_update([self.models[self.index].combo_id])
             elif key in ("minus", "plus", "equals_sign"):
                 self.sample = min(16, max(1, self.sample + (-1 if key == "minus" else 1)))
-            elif key == "enter" and self.chosen:
-                if not self.doc:
-                    self.ask_path("plan")
-                    return
-                self.view = "confirm"
             elif key == "enter":
-                self.message = "Выберите хотя бы одну модель пробелом."
+                self.action_next_step()
+                return
+        elif self.view == "confirm" and key in ("a", "ф"):
+            self.action_full_pdf()
         elif self.view == "confirm" and key == "enter":
-            self.started = time.monotonic()
-            self.view, self.busy, self.index = "results", True, 0
-            self.start_cue()
-            self.launch()
+            self.action_confirm_run()
         elif self.snapshot:
+            if not self.busy and key in ("ctrl+s", "h", "р", "f", "а"):
+                if key == "ctrl+s":
+                    self.action_save_result()
+                else:
+                    self.action_open_output("html" if key in ("h", "р") else "folder")
+                return
+            if key == "space":
+                self.action_pin_page()
+                return
             if key in ("left", "right"):
                 self.page = (self.page + (1 if key == "right" else -1)) % len(self.snapshot.pages)
             elif self.view == "detail":
@@ -700,8 +798,11 @@ class Arena(App):
         try:
             Path(".parsebench").mkdir(exist_ok=True)
             self.root = Path(tempfile.mkdtemp(prefix="arena-", dir=".parsebench"))
+            self.pins = {}
             args = [sys.executable, "-m", "parsebench.cli", *studio.eval_args(
                 self.plan, self.doc, self.selected_ids(), self.sample, self.root)]
+            if self.full:
+                args.extend(["--pages", "all"])
             env = dict(os.environ)
             env["PYTHONPATH"] = os.pathsep.join(filter(None, (
                 str(Path(__file__).resolve().parents[1]), env.get("PYTHONPATH"))))
@@ -724,6 +825,272 @@ class Arena(App):
             self.busy = self.stopping = False
             if self.is_running:
                 self.paint()
+
+    def action_recent(self, index: int):
+        if self.view == "home" and 1 <= index <= len(self.items):
+            self.open_path(self.items[index - 1])
+
+    def action_manual(self):
+        if self.view == "home":
+            self.ask_path("home")
+
+    def action_choose_model(self, index: int):
+        if self.view == "plan":
+            self.message = ""
+            self.index = index
+            self.chosen.symmetric_difference_update([self.models[index].combo_id])
+        elif self.view == "results":
+            self.index = index
+        self.paint()
+
+    def action_next_step(self):
+        if self.view != "plan":
+            return
+        if not self.chosen:
+            self.message = "Выберите хотя бы одну модель пробелом."
+        elif not self.doc:
+            self.ask_path("plan")
+            return
+        else:
+            self.view = "confirm"
+            self.message = ""
+        self.query_one("#body", VerticalScroll).scroll_home(animate=False)
+        self.paint()
+
+    def action_pin_page(self):
+        """Put the selected model's answer for this page into the assembled document."""
+        s = self.snapshot
+        if not s or self.busy or self.view not in ("results", "detail") or len(s.rows) < 2:
+            return
+        page = s.pages[self.page].page_id
+        model = s.rows[self.index]["combo_id"]
+        rec = s.results.get((model, page))
+        if self.pins.get(page) == model:
+            del self.pins[page]
+            self.notice = f"Страница {self.page + 1}: снова авто · {s.assembly(self.pins)[page]}"
+        elif not rec or rec.status != "ok":
+            self.message = "x У этой модели нет ответа на странице. Выберите другую."
+        else:
+            self.pins[page] = model
+            self.notice = f"Страница {self.page + 1} в документе от {model}. Ctrl+S → Собранный документ"
+        self.paint()
+
+    def action_toggle_text(self):
+        if self.view in ("results", "detail") and self.snapshot:
+            self.view = "detail" if self.view == "results" else "results"
+            self.query_one("#body", VerticalScroll).scroll_home(animate=False)
+            self.paint()
+
+    def action_full_pdf(self):
+        if self.view == "confirm" and self.doc.suffix.lower() == ".pdf":
+            self.full = not self.full
+            self.paint()
+
+    def action_confirm_run(self):
+        if self.view != "confirm" or self.busy or self.choosing or not self.chosen:
+            return
+        self.started = time.monotonic()
+        self.view, self.busy, self.index = "results", True, 0
+        self.start_cue()
+        self.paint()
+        self.launch()
+
+    @work(group="dialogs")
+    async def action_answers(self):
+        if self.choosing or self.view not in ("home", "plan"):
+            return
+        self.message = self.notice = ""
+        self.choosing = True
+        self.cue_start = 0.0
+        self.explain = False
+        self.paint()
+        try:
+            old = self.plan if self.view == "plan" else None
+            languages = {"ru,kk": "Русский и казахский", "ru": "Русский", "kk": "Қазақша",
+                         "en": "Английский", "ru,kk,en": "Русский, казахский и английский"}
+            questions = [
+                ("Язык документов", languages, next(
+                    (k for k in languages if old and set(k.split(",")) == set(old.languages)), "ru,kk")),
+                ("Что распознаём?", studio.DOCS, old.intents["docs"] if old else "general"),
+                ("Что важнее?", studio.PRIORITY, old.intents["priority"] if old else "balanced"),
+            ]
+            values = [q[2] for q in questions]
+            i = 0
+            while i < len(questions):
+                prompt, options, _ = questions[i]
+                value = await self.push_screen_wait(ChoiceDialog(
+                    f"{i+1} / 3    {prompt}", options, current=values[i],
+                    note="Ответы задают параметры вручную. Обработка остаётся локальной."))
+                if value is None:
+                    if not i:
+                        return
+                    i -= 1
+                else:
+                    values[i] = value
+                    i += 1
+            lang, docs, priority = values
+            self.begin_plan(self.query_text if old else self.query_one("#task", Input).value.strip(), Intents(
+                where="local", languages=lang.split(","), docs=docs,
+                priority=priority, sample_pages=self.sample if old else None))
+        finally:
+            self.choosing = False
+
+    @work(group="dialogs")
+    async def action_browse(self, kind: str):
+        if self.choosing or self.view not in ("home", "input", "plan", "confirm"):
+            return
+        if self.view in ("plan", "confirm") and not self.chosen:
+            self.message = "Сначала выберите модель."
+            self.paint()
+            return
+        if self.view != "input":
+            self.ask_path("home" if self.view == "home" else "plan")
+        if not self.finder:
+            return
+        self.choosing = True
+        self.message = ""
+        self.notice = "Выберите документ в системном окне macOS."
+        self.paint()
+        try:
+            path = await asyncio.to_thread(outputs.mac_dialog, kind)
+            if path:
+                self.open_path(path)
+            else:
+                self.notice = "Выбор отменён. Можно повторить или вставить путь."
+        except OSError as exc:
+            self.message = f"x {exc}"
+            self.notice = ""
+        finally:
+            self.choosing = False
+            self.paint()
+
+    def output_actions(self):
+        return actions(("← Назад" if self.view == "detail" else "Текст", "toggle_text"),
+                       ("Ctrl+S  Сохранить", "save_result"),
+                       ("H  Сравнить в HTML" if len(self.snapshot.rows) > 1 else "H  HTML-отчёт", "open_output('html')"),
+                       ("F  Папка", "open_output('folder')"))
+
+    @work(group="dialogs")
+    async def action_save_result(self):
+        if self.choosing or self.busy or not self.snapshot:
+            return
+        self.choosing = True
+        self.message = self.notice = ""
+        s = self.snapshot
+        model = s.rows[self.index]["combo_id"]
+        records = s.series(model)
+        page = self.page
+        picks = None
+        try:
+            assembled = s.assembly(self.pins) if len(s.rows) > 1 else {}
+            if assembled and all(assembled.values()):
+                used = len(set(assembled.values()))
+                label = f"Собранный документ · {len(records)} стр. от {used} " + ("модели" if used == 1 else "моделей")
+            if len(records) > 1 or assembled:
+                scopes = {}
+                if assembled and all(assembled.values()):
+                    scopes["mix"] = label
+                if len(records) > 1 and all(r and r.status == "ok" for r in records):
+                    scopes["all"] = f"Все страницы от {model} ({len(records)})"
+                if records[page] and records[page].status == "ok":
+                    scopes["page"] = f"Только текущая страница · {s.pages[page].page_id}"
+                if not scopes:
+                    raise ValueError("Выберите страницу или модель с успешным результатом.")
+                current = "mix" if self.pins and "mix" in scopes else ("page" if self.view == "detail" else "all")
+                scope = await self.push_screen_wait(ChoiceDialog(
+                    f"Сохранить ответ · {model}", scopes, current=current if current in scopes else next(iter(scopes)),
+                    note=("Собранный документ: страницы, взятые пробелом, остальные по лучшему баллу на странице."
+                          if "mix" in scopes else "В выгрузку попадут только распознанные страницы этой модели.")))
+                if scope is None:
+                    return
+                if scope == "all":
+                    page = None
+                elif scope == "mix":
+                    page, picks = None, assembled
+            elif not records[0] or records[0].status != "ok":
+                raise ValueError("У этой модели нет результата. Выберите другую.")
+            extension = await self.push_screen_wait(ChoiceDialog(
+                f"Формат файла · {'собранный документ' if picks else model}", outputs.FORMATS,
+                note="Эталон в файл не попадёт." if picks else "Эталон и ответы других моделей в файл не попадут."))
+            if not extension:
+                return
+            if picks:
+                content = outputs.export_assembled(s, picks, extension)
+                name = outputs.suggested_name(s, "сборка", None, extension)
+            else:
+                content = outputs.export_text(s, model, page, extension)
+                name = outputs.suggested_name(s, model, page, extension)
+            target = None
+            if self.finder:
+                try:
+                    target = await asyncio.to_thread(outputs.mac_dialog, "save", name)
+                    if not target:
+                        return
+                except OSError:
+                    pass
+            directory = Path.home() / "Downloads"
+            proposed = (directory if directory.is_dir() else Path.cwd()) / name
+            prompt = "Куда сохранить?"
+            while True:
+                if not target:
+                    raw = await self.push_screen_wait(ChoiceDialog(
+                        prompt, {}, current=str(proposed),
+                        note="Введите новый путь. Существующие файлы сохранятся без изменений."))
+                    if not raw:
+                        return
+                    target = normalize_path(raw)
+                if target.suffix.lower() != "." + extension:
+                    target = target.with_name(target.name + "." + extension)
+                try:
+                    await asyncio.to_thread(outputs.save_new, target, content)
+                except FileExistsError:
+                    prompt = "Такой файл уже есть. Выберите другое имя."
+                    proposed = target.with_name(target.stem + "-2." + extension)
+                    target = None
+                    continue
+                break
+            self.notice = f"✓ Сохранено   {target}"
+        except (OSError, ValueError) as exc:
+            self.message = f"x {exc}"
+        finally:
+            self.choosing = False
+            self.paint()
+
+    @work(group="dialogs")
+    async def action_open_output(self, kind: str):
+        if self.choosing or self.busy or not self.root or not self.snapshot:
+            return
+        self.choosing = True
+        self.message = self.notice = ""
+        try:
+            if kind == "folder":
+                await asyncio.to_thread(outputs.open_local, self.root)
+                return
+            s = self.snapshot
+            page = s.pages[self.page].page_id
+            model = s.rows[self.index]["combo_id"]
+            params = {"a": model, "page": page}
+            if len(s.rows) > 1:
+                options = {r["combo_id"]: r["combo_id"] for r in s.rows if r["combo_id"] != model}
+                second = await self.push_screen_wait(ChoiceDialog(
+                    f"С чем сравнить {model}?", options,
+                    note=f"{page} · Локальный отчёт включает изображения страниц и текст."))
+                if not second:
+                    return
+                params["b"] = second
+            path = self.report_path
+            if not path or not path.is_file():
+                self.notice = "Проверяю HTML-отчёт…"
+                self.paint()
+                path = await asyncio.to_thread(outputs.comparison_report, self.root)
+                self.report_path = path
+            await asyncio.to_thread(outputs.open_local, path, params)
+            self.notice = f"✓ Отчёт открыт   {path.name}"
+        except (OSError, ValueError, KeyError) as exc:
+            self.message = f"x {exc}"
+        finally:
+            self.choosing = False
+            self.paint()
 
     def action_leave(self):
         if self.busy:
