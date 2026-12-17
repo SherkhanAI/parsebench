@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>Разметка · __TITLE__</title>
+<style>
+:root {
+  --bg: #fbf6ef; --surface: #f4ece2; --card: #fffcf8; --hover: #efe4d7;
+  --border: #e4d7c7; --border-strong: #cfbda8;
+  --ink: #1c1a19; --ink-2: #48423d; --muted: #786f66;
+  --accent: #f08329; --accent-hover: #da6e17; --accent-soft: #fdecd9;
+  --ok: #1d6f4b; --ok-soft: #e6f4ec; --bad: #b8322c; --bad-soft: #fdeceb;
+  --espresso: #232120;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(28,26,25,.05), 0 6px 18px -8px rgba(28,26,25,.14);
+  --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  --ease: cubic-bezier(.23, 1, .32, 1);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+html, body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+button:disabled { cursor: default; opacity: .55; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+kbd { font: 600 11px/1 var(--mono); padding: 3px 5px; border-radius: 5px; border: 1px solid var(--border-strong);
+      background: var(--card); color: var(--ink-2); margin-left: 6px; }
+[hidden] { display: none !important; }
+
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px;
+       border: 1px solid var(--border-strong); background: var(--card); font-weight: 550;
+       transition: background .15s var(--ease), transform .1s var(--ease); white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--hover); }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+.btn.primary kbd { background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.4); color: #fff; }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--ink-2); }
+.btn.quiet:hover:not(:disabled) { background: var(--surface); }
+
+/* Шапка */
+.top { position: sticky; top: 0; z-index: 20; background: rgba(251,246,239,.9); backdrop-filter: blur(14px);
+       -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
+.top-in { max-width: 1280px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 16px; }
+.brand { font: 700 13px/1 var(--mono); letter-spacing: .04em; white-space: nowrap; }
+.brand .o { color: var(--accent); } .brand .sep { color: var(--border-strong); margin: 0 6px; }
+.doc { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 10px; }
+.doc b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc span { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.top-actions { display: flex; gap: 8px; }
+
+main { max-width: 1280px; margin: 0 auto; padding: 24px 24px 64px; }
+.warning { background: var(--bad-soft); color: var(--bad); border: 1px solid #f2beb9; border-radius: var(--radius);
+           padding: 10px 14px; margin-bottom: 16px; }
+.steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+.steps li { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px 12px 46px;
+            position: relative; color: var(--ink-2); font-size: 14px; }
+.steps li::before { content: attr(data-n); position: absolute; left: 14px; top: 12px; width: 22px; height: 22px; border-radius: 50%;
+                    background: var(--accent-soft); color: var(--accent-hover); font: 700 12px/22px var(--mono); text-align: center; }
+.steps b { color: var(--ink); font-weight: 650; }
+.legend { display: inline-flex; align-items: center; gap: 4px; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; }
+.sw.parse { border: 2px solid var(--ok); background: rgba(29,111,75,.14); }
+.sw.skip { border: 2px solid var(--bad); background: repeating-linear-gradient(45deg, rgba(184,50,44,.35) 0 3px, transparent 3px 6px); }
+
+.bar { position: sticky; top: 57px; z-index: 10; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+       padding: 10px 0; margin-bottom: 8px; background: var(--bg); }
+.status { font-weight: 650; flex: 1; }
+.status small { font-weight: 400; color: var(--muted); margin-left: 8px; }
+
+/* Сетка страниц */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 22px 18px; }
+.card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.thumb { position: relative; display: block; width: 100%; padding: 0; border-radius: 8px; }
+.sheet { position: relative; display: block; width: 100%; background: #fff; border-radius: 6px; overflow: hidden;
+         box-shadow: var(--shadow); outline: 1px solid var(--border); transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+.thumb:hover .sheet { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(28,26,25,.06), 0 14px 28px -12px rgba(28,26,25,.25); }
+.sheet img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+.card.off .sheet img { filter: grayscale(1); opacity: .3; }
+.card.off .sheet { outline: 1px dashed var(--border-strong); }
+.offmark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 4px 10px; border-radius: 999px;
+           background: var(--espresso); color: #f4ede5; font-size: 12px; font-weight: 600; display: none; }
+.card.off .offmark { display: block; }
+.meta { display: flex; align-items: center; gap: 6px; font-size: 13px; min-width: 0; }
+.meta .n { font: 650 13px/1 var(--mono); color: var(--ink-2); min-width: 22px; }
+.state { color: var(--ok); font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card.off .state { color: var(--muted); }
+.areas { flex: none; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--card);
+         font-size: 12px; font-weight: 600; white-space: nowrap; }
+.areas:hover { background: var(--hover); }
+.areas.has { border-color: var(--accent); color: var(--accent-hover); background: var(--accent-soft); }
+
+/* Области поверх страницы */
+.layer { position: absolute; inset: 0; pointer-events: none; }
+.dim { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dim rect.fill { fill: rgba(28,26,25,.42); }
+.box { position: absolute; border: 2px solid; border-radius: 2px; }
+.box.parse { border-color: var(--ok); background: rgba(29,111,75,.08); }
+.box.skip { border-color: var(--bad); background: repeating-linear-gradient(45deg, rgba(184,50,44,.28) 0 6px, rgba(255,255,255,.35) 6px 12px); }
+.card .box { border-width: 1.5px; }
+.tag { position: absolute; left: -2px; top: -24px; display: flex; align-items: center; gap: 2px; pointer-events: auto;
+       font-size: 12px; font-weight: 650; color: #fff; border-radius: 6px 6px 6px 0; padding: 2px 4px 2px 8px; white-space: nowrap; }
+.box.top-edge .tag { top: 2px; left: 2px; border-radius: 6px; }
+.box.parse .tag { background: var(--ok); } .box.skip .tag { background: var(--bad); }
+.tag button { color: #fff; width: 20px; height: 20px; border-radius: 4px; font-size: 15px; line-height: 20px; }
+.tag button:hover { background: rgba(255,255,255,.22); }
+.preview .dim rect.fill { fill: #fff; }
+.preview .box { border-color: transparent; }
+.preview .box.parse { background: transparent; }
+.preview .box.skip { background: #fff; }
+.preview .tag { display: none; }
+
+/* Редактор областей */
+.editor { position: fixed; inset: 0; z-index: 50; background: var(--espresso); color: #f4ede5;
+          display: flex; flex-direction: column; animation: fade .18s var(--ease); }
+@keyframes fade { from { opacity: 0; } }
+.ed-row { display: flex; align-items: center; gap: 10px; padding: 10px 18px; flex-wrap: wrap; }
+.ed-row + .ed-row { padding-top: 0; }
+.editor .btn { background: #2d2a28; border-color: #3b3633; color: #f4ede5; }
+.editor .btn:hover:not(:disabled) { background: #3b3633; }
+.editor .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.editor kbd { background: #2d2a28; border-color: #57504b; color: #d9cfc4; }
+.ed-title { font-weight: 650; min-width: 150px; text-align: center; font-variant-numeric: tabular-nums; }
+.spacer { flex: 1; }
+.check { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px; background: #2d2a28;
+         border: 1px solid #3b3633; cursor: pointer; user-select: none; }
+.check input { accent-color: var(--ok); width: 16px; height: 16px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: #2d2a28; border: 1px solid #3b3633; }
+.seg button { padding: 6px 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 7px; color: #d9cfc4; }
+.seg button[aria-checked="true"] { background: #f4ede5; color: var(--ink); font-weight: 650; }
+.seg button[aria-checked="true"] kbd { background: #fff; color: var(--ink-2); border-color: var(--border-strong); }
+.editor [aria-pressed="true"] { background: #f4ede5 !important; color: var(--ink) !important; }
+.ed-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 26px 16px 12px; }
+.ed-sheet { position: relative; background: #fff; box-shadow: 0 20px 60px rgba(0,0,0,.45); touch-action: none;
+            cursor: crosshair; user-select: none; border-radius: 2px; }
+.ed-sheet.off img { filter: grayscale(1); opacity: .35; }
+.ed-sheet .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 14px; }
+.ed-sheet img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; -webkit-user-drag: none; }
+.draft { position: absolute; border: 2px dashed; pointer-events: none; }
+.draft.parse { border-color: var(--ok); background: rgba(29,111,75,.12); }
+.draft.skip { border-color: var(--bad); background: rgba(184,50,44,.14); }
+.ed-hint { padding: 4px 18px 14px; color: #b3a89d; font-size: 13px; text-align: center; }
+.ed-hint kbd { margin: 0 2px; }
+
+/* Итог и уведомления */
+.done { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(251,246,239,.94); }
+.done-card { max-width: 460px; text-align: center; padding: 32px; background: var(--card); border: 1px solid var(--border);
+             border-radius: 18px; box-shadow: var(--shadow); animation: rise .3s var(--ease); }
+@keyframes rise { from { transform: translateY(8px); opacity: 0; } }
+.done-icon { width: 52px; height: 52px; border-radius: 50%; margin: 0 auto 14px; display: grid; place-items: center;
+             background: var(--ok-soft); color: var(--ok); font-size: 26px; font-weight: 700; }
+.done h2 { font-size: 20px; margin-bottom: 6px; }
+.done p { color: var(--ink-2); } .done code { font: 13px var(--mono); background: var(--surface); padding: 2px 6px; border-radius: 6px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 90; max-width: min(640px, 92vw);
+         background: var(--espresso); color: #f4ede5; padding: 10px 16px; border-radius: 12px; font-size: 14px;
+         box-shadow: 0 10px 30px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
+.toast.show { opacity: 1; } .toast.bad { background: var(--bad); }
+@media (max-width: 760px) { .steps { grid-template-columns: 1fr; } .top-in { flex-wrap: wrap; } .bar { top: 0; position: static; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <div class="brand"><span class="o">▰ PARSE</span>BENCH<span class="sep">/</span>Разметка</div>
+  <div class="doc"><b id="docName"></b><span id="docMeta"></span></div>
+  <div class="top-actions">
+    <button class="btn quiet" id="cancelBtn" type="button">Выйти без сохранения</button>
+    <button class="btn primary" id="saveBtn" type="button">Сохранить<kbd id="saveKey">Ctrl S</kbd></button>
+  </div>
+</div></header>
+
+<main>
+  <div class="warning" id="warning" hidden></div>
+  <ol class="steps">
+    <li data-n="1"><b>Страницы.</b> Нажмите на страницу, чтобы пропустить её. Ещё раз — вернуть. Shift — сразу несколько.</li>
+    <li data-n="2"><b>Области.</b> Кнопка «Области»: обведите мышью
+      <span class="legend"><i class="sw parse"></i> что распознать</span> или
+      <span class="legend"><i class="sw skip"></i> что скрыть</span> — шапку, печать, подпись.</li>
+    <li data-n="3"><b>Сохраните</b> и вернитесь в терминал. parsebench возьмёт разметку сам при следующей проверке.</li>
+  </ol>
+  <div class="bar">
+    <div class="status" id="status" aria-live="polite"></div>
+    <button class="btn" id="allBtn" type="button">Выбрать все</button>
+    <button class="btn" id="noneBtn" type="button">Снять все</button>
+    <button class="btn quiet" id="resetBtn" type="button">Сбросить разметку</button>
+  </div>
+  <section class="grid" id="grid" aria-label="Страницы документа"></section>
+</main>
+
+<div class="editor" id="editor" role="dialog" aria-modal="true" aria-labelledby="edTitle" hidden>
+  <div class="ed-row">
+    <button class="btn" id="edPrev" type="button" aria-label="Предыдущая страница">←</button>
+    <div class="ed-title" id="edTitle"></div>
+    <button class="btn" id="edNext" type="button" aria-label="Следующая страница">→</button>
+    <label class="check"><input type="checkbox" id="edOn"> <span id="edOnText">Распознавать страницу</span><kbd>S</kbd></label>
+    <span class="spacer"></span>
+    <button class="btn primary" id="edDone" type="button">Готово<kbd>Esc</kbd></button>
+  </div>
+  <div class="ed-row">
+    <div class="seg" role="radiogroup" aria-label="Что делает новая область">
+      <button type="button" role="radio" data-mode="parse" aria-checked="true"><i class="sw parse"></i>Распознать только это<kbd>1</kbd></button>
+      <button type="button" role="radio" data-mode="skip" aria-checked="false"><i class="sw skip"></i>Скрыть это<kbd>2</kbd></button>
+    </div>
+    <button class="btn" id="edPreview" type="button" aria-pressed="false">Как увидит модель<kbd>V</kbd></button>
+    <span class="spacer"></span>
+    <button class="btn" id="edCopy" type="button">На все страницы</button>
+    <button class="btn" id="edClear" type="button">Удалить области</button>
+  </div>
+  <div class="ed-stage" id="edStage">
+    <div class="ed-sheet" id="edSheet">
+      <div class="loading">Загружаю страницу…</div>
+      <img id="edImg" alt="">
+      <div class="layer" id="edLayer"></div>
+      <div class="draft" id="edDraft" hidden></div>
+    </div>
+  </div>
+  <div class="ed-hint">Обведите мышью часть страницы. <kbd>Delete</kbd> удалить последнюю область · <kbd id="undoKey">Ctrl Z</kbd> отменить ·
+    <kbd>←</kbd><kbd>→</kbd> соседняя страница</div>
+</div>
+
+<div class="done" id="done" hidden><div class="done-card">
+  <div class="done-icon" id="doneIcon">✓</div>
+  <h2 id="doneTitle"></h2>
+  <p id="doneText"></p>
+</div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script id="mark-data" type="application/json">__MARK_DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("mark-data").textContent);
+const N = D.pages;
+const $ = (id) => document.getElementById(id);
+const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+const MIN = 0.01;  // меньше 1% стороны — случайный клик, а не область
+
+// ── Состояние: включена ли страница и её области (доли 0..1 от левого верхнего угла) ──
+const on = Array(N + 1).fill(true);
+let regions = {};
+{
+  const inc = D.marks.pages.include, skip = new Set(D.marks.pages.skip);
+  for (let p = 1; p <= N; p++) on[p] = (inc === "all" || inc.includes(p)) && !skip.has(p);
+  for (const [p, list] of Object.entries(D.marks.regions)) regions[p] = list.map(r => ({ box: r.box.slice(), mode: r.mode }));
+}
+const history = [];
+let dirty = false, finished = false, saving = false, lastClick = null;
+let cur = 1, mode = "parse", preview = false, drag = null;
+
+function plural(n, one, few, many) {
+  const t = n % 100, d = n % 10;
+  if (t >= 11 && t <= 14) return many;
+  return d === 1 ? one : (d >= 2 && d <= 4 ? few : many);
+}
+const areasWord = (n) => `${n} ${plural(n, "область", "области", "областей")}`;
+const list = (p) => regions[p] || [];
+const count = () => { let k = 0; for (let p = 1; p <= N; p++) k += on[p]; return k; };
+
+function remember() {
+  history.push(JSON.stringify({ on, regions }));
+  if (history.length > 200) history.shift();
+  dirty = true;
+}
+function undo() {
+  const prev = history.pop();
+  if (!prev) return toast("Отменять нечего.");
+  const s = JSON.parse(prev);
+  s.on.forEach((v, i) => { on[i] = v; });
+  regions = s.regions;
+  dirty = true;
+  renderAll();
+}
+
+function payload() {
+  const ons = [], offs = [];
+  for (let p = 1; p <= N; p++) (on[p] ? ons : offs).push(p);
+  // короче записать: «все, кроме» или «только эти»
+  const pages = offs.length && ons.length < offs.length ? { include: ons, skip: [] } : { include: "all", skip: offs };
+  const out = {};
+  for (const [p, l] of Object.entries(regions)) {
+    if (l.length) out[p] = l.map(r => ({ box: r.box.map(v => Math.round(v * 10000) / 10000), mode: r.mode }));
+  }
+  return { version: 1, pages, regions: out };
+}
+
+// ── Рисование областей поверх картинки (и в сетке, и в редакторе) ──
+let maskId = 0;
+function drawLayer(layer, p, editable) {
+  layer.textContent = "";
+  const items = list(p);
+  const parse = items.filter(r => r.mode === "parse");
+  if (parse.length) {  // всё вне областей «распознать» затемняем: модель этого не увидит
+    const ns = "http://www.w3.org/2000/svg", id = "m" + (++maskId);
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "dim"); svg.setAttribute("viewBox", "0 0 1 1"); svg.setAttribute("preserveAspectRatio", "none");
+    const mask = document.createElementNS(ns, "mask"); mask.id = id;
+    const rect = (attrs) => { const r = document.createElementNS(ns, "rect"); for (const k in attrs) r.setAttribute(k, attrs[k]); return r; };
+    mask.append(rect({ width: 1, height: 1, fill: "white" }));
+    for (const r of parse) mask.append(rect({ x: r.box[0], y: r.box[1], width: r.box[2] - r.box[0], height: r.box[3] - r.box[1], fill: "black" }));
+    const defs = document.createElementNS(ns, "defs"); defs.append(mask);
+    svg.append(defs, rect({ width: 1, height: 1, class: "fill", mask: `url(#${id})` }));
+    layer.append(svg);
+  }
+  items.forEach((r, i) => {
+    const el = document.createElement("div");
+    el.className = "box " + r.mode + (r.box[1] < 0.05 ? " top-edge" : "");
+    Object.assign(el.style, { left: r.box[0] * 100 + "%", top: r.box[1] * 100 + "%",
+      width: (r.box[2] - r.box[0]) * 100 + "%", height: (r.box[3] - r.box[1]) * 100 + "%" });
+    if (editable) {
+      const tag = document.createElement("div");
+      tag.className = "tag";
+      tag.append(r.mode === "parse" ? "Распознать" : "Скрыть");
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "del"; del.textContent = "×";
+      del.setAttribute("aria-label", "Удалить область");
+      del.addEventListener("pointerdown", (e) => e.stopPropagation());
+      del.addEventListener("click", () => { remember(); list(p).splice(i, 1); renderPage(p); renderEditor(); });
+      tag.append(del);
+      el.append(tag);
+    }
+    layer.append(el);
+  });
+}
+
+// ── Сетка страниц ──
+const cards = [];
+function buildGrid() {
+  const grid = $("grid");
+  for (let p = 1; p <= N; p++) {
+    const [w, h] = D.sizes[p - 1];
+    const card = document.createElement("article");
+    card.className = "card";
+    card.innerHTML = `<button class="thumb" type="button"><span class="sheet" style="aspect-ratio:${w}/${h}">
+        <img loading="lazy" decoding="async" alt="Страница ${p}" src="page/${p}?w=360">
+        <span class="layer"></span><span class="offmark">Пропустить</span></span></button>
+      <div class="meta"><span class="n">${p}</span><span class="state"></span>
+        <button class="areas" type="button">Области</button></div>`;
+    const thumb = card.querySelector(".thumb");
+    thumb.addEventListener("click", (e) => toggle(p, e.shiftKey));
+    card.querySelector(".areas").addEventListener("click", () => openEditor(p));
+    grid.append(card);
+    cards[p] = card;
+  }
+}
+function renderPage(p) {
+  const card = cards[p];
+  if (!card) return;
+  card.classList.toggle("off", !on[p]);
+  card.querySelector(".state").textContent = on[p] ? "✓ Распознать" : "— Пропустить";
+  const thumb = card.querySelector(".thumb");
+  thumb.setAttribute("aria-pressed", String(on[p]));
+  thumb.title = on[p] ? `Страница ${p} распознаётся. Нажмите, чтобы пропустить.` : `Страница ${p} пропускается. Нажмите, чтобы вернуть.`;
+  const n = list(p).length, btn = card.querySelector(".areas");
+  btn.textContent = n ? `Области · ${n}` : "Области";
+  btn.classList.toggle("has", n > 0);
+  drawLayer(card.querySelector(".layer"), p, false);
+}
+function renderStatus() {
+  const k = count();
+  let r = 0;
+  for (let p = 1; p <= N; p++) if (on[p]) r += list(p).length;
+  let text = k === 0 ? "Все страницы пропущены" : k === N ? (N === 1 ? "Страница распознаётся" : `Распознаем все ${N} стр.`)
+    : `Распознаем ${k} из ${N} стр.`;
+  if (r) text += " · " + areasWord(r);
+  $("status").innerHTML = "";
+  $("status").append(text);
+  if (dirty && !finished) {
+    const s = document.createElement("small"); s.textContent = "не сохранено"; $("status").append(s);
+  }
+}
+function renderAll() {
+  for (let p = 1; p <= N; p++) renderPage(p);
+  renderStatus();
+  if (!$("editor").hidden) renderEditor();
+}
+function toggle(p, range) {
+  remember();
+  const value = !on[p];
+  const [a, b] = range && lastClick ? [Math.min(lastClick, p), Math.max(lastClick, p)] : [p, p];
+  for (let i = a; i <= b; i++) { on[i] = value; renderPage(i); }
+  lastClick = p;
+  renderStatus();
+}
+function setAll(value) {
+  remember();
+  for (let p = 1; p <= N; p++) on[p] = value;
+  renderAll();
+}
+
+// ── Редактор областей ──
+function openEditor(p) {
+  cur = p;
+  $("editor").hidden = false;
+  document.body.style.overflow = "hidden";
+  renderEditor(true);
+  $("edDone").focus({ preventScroll: true });
+}
+function closeEditor() {
+  $("editor").hidden = true;
+  document.body.style.overflow = "";
+  drag = null;
+  cards[cur]?.querySelector(".areas").focus({ preventScroll: true });
+}
+function fit() {
+  const stage = $("edStage").getBoundingClientRect(), sheet = $("edSheet");
+  const [w, h] = D.sizes[cur - 1], a = w / h;
+  let W = Math.max(100, stage.width - 32), H = Math.max(100, stage.height - 38);
+  if (W / H > a) W = H * a; else H = W / a;
+  sheet.style.width = W + "px";
+  sheet.style.height = H + "px";
+}
+function renderEditor(newPage) {
+  if (newPage) {
+    fit();
+    const img = $("edImg");
+    img.style.visibility = "hidden";
+    img.onload = () => { img.style.visibility = ""; };
+    img.src = `page/${cur}?w=1600`;
+    img.alt = `Страница ${cur}`;
+    for (const q of [cur - 1, cur + 1]) if (q >= 1 && q <= N) new Image().src = `page/${q}?w=1600`;  // соседние заранее
+  }
+  $("edTitle").textContent = N === 1 ? (D.kind === "image" ? "Фото" : "Страница 1") : `Страница ${cur} из ${N}`;
+  $("edPrev").disabled = cur <= 1;
+  $("edNext").disabled = cur >= N;
+  $("edPrev").hidden = $("edNext").hidden = N === 1;
+  $("edOn").checked = on[cur];
+  $("edSheet").classList.toggle("off", !on[cur]);
+  $("edSheet").classList.toggle("preview", preview);
+  $("edPreview").setAttribute("aria-pressed", String(preview));
+  $("edClear").disabled = !list(cur).length;
+  $("edCopy").hidden = N === 1;
+  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-checked", String(b.dataset.mode === mode)));
+  drawLayer($("edLayer"), cur, !preview);
+  renderStatus();
+}
+function go(delta) {
+  const next = cur + delta;
+  if (next < 1 || next > N) return;
+  cur = next;
+  renderEditor(true);
+}
+function point(e) {
+  const r = $("edSheet").getBoundingClientRect();
+  const clamp = (v) => Math.min(1, Math.max(0, v));
+  return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)];
+}
+function draftBox() {
+  const [x0, y0] = drag.start, [x1, y1] = drag.end;
+  return [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
+}
+const sheet = $("edSheet");
+sheet.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || e.target.closest(".tag") || preview) return;
+  e.preventDefault();
+  sheet.setPointerCapture(e.pointerId);
+  drag = { start: point(e), end: point(e) };
+  const d = $("edDraft");
+  d.className = "draft " + mode;
+  d.hidden = true;
+});
+sheet.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  drag.end = point(e);
+  const b = draftBox(), d = $("edDraft");
+  Object.assign(d.style, { left: b[0] * 100 + "%", top: b[1] * 100 + "%", width: (b[2] - b[0]) * 100 + "%", height: (b[3] - b[1]) * 100 + "%" });
+  d.hidden = false;
+});
+function endDrag(e) {
+  if (!drag) return;
+  if (e.type === "pointerup") drag.end = point(e);
+  const b = draftBox();
+  drag = null;
+  $("edDraft").hidden = true;
+  if (e.type !== "pointerup" || b[2] - b[0] < MIN || b[3] - b[1] < MIN) return;
+  remember();
+  (regions[cur] = regions[cur] || []).push({ box: b, mode });
+  if (!on[cur]) { on[cur] = true; toast(`Страница ${cur} снова распознаётся.`); }
+  renderPage(cur);
+  renderEditor();
+}
+sheet.addEventListener("pointerup", endDrag);
+sheet.addEventListener("pointercancel", endDrag);
+
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { mode = b.dataset.mode; renderEditor(); }));
+$("edPrev").addEventListener("click", () => go(-1));
+$("edNext").addEventListener("click", () => go(1));
+$("edDone").addEventListener("click", closeEditor);
+$("edOn").addEventListener("change", () => { remember(); on[cur] = $("edOn").checked; renderPage(cur); renderEditor(); });
+$("edPreview").addEventListener("click", () => { preview = !preview; renderEditor(); });
+$("edClear").addEventListener("click", () => { remember(); regions[cur] = []; renderPage(cur); renderEditor(); });
+$("edCopy").addEventListener("click", () => {
+  const src = list(cur);
+  if (!src.length) return toast("Сначала выделите область на этой странице.");
+  const targets = [];
+  for (let p = 1; p <= N; p++) if (p !== cur && on[p]) targets.push(p);
+  if (!targets.length) return toast("Других выбранных страниц нет.");
+  if (!confirm(`Скопировать ${areasWord(src.length)} на ещё ${targets.length} стр.? Области на них заменятся.`)) return;
+  remember();
+  for (const p of targets) { regions[p] = src.map(r => ({ box: r.box.slice(), mode: r.mode })); renderPage(p); }
+  renderEditor();
+  toast(`Скопировано на ${targets.length} стр. Отменить: ${mac ? "⌘" : "Ctrl"} Z.`);
+});
+window.addEventListener("resize", () => { if (!$("editor").hidden) fit(); });
+
+// ── Клавиши: физические (e.code), чтобы работали и в русской раскладке ──
+document.addEventListener("keydown", (e) => {
+  if (finished) return;
+  const cmd = mac ? e.metaKey : e.ctrlKey;
+  if (cmd && e.code === "KeyS") { e.preventDefault(); save(); return; }
+  if (cmd && e.code === "KeyZ") { e.preventDefault(); undo(); return; }
+  if ($("editor").hidden || e.altKey || cmd) return;
+  if (e.code === "Escape") { e.preventDefault(); if (drag) { drag = null; $("edDraft").hidden = true; } else closeEditor(); }
+  else if (e.code === "ArrowLeft") { e.preventDefault(); go(-1); }
+  else if (e.code === "ArrowRight") { e.preventDefault(); go(1); }
+  else if (e.code === "Digit1") { mode = "parse"; renderEditor(); }
+  else if (e.code === "Digit2") { mode = "skip"; renderEditor(); }
+  else if (e.code === "KeyV") { preview = !preview; renderEditor(); }
+  else if (e.code === "KeyS") { remember(); on[cur] = !on[cur]; renderPage(cur); renderEditor(); }
+  else if ((e.code === "Delete" || e.code === "Backspace") && list(cur).length) {
+    e.preventDefault(); remember(); list(cur).pop(); renderPage(cur); renderEditor();
+  }
+});
+
+// ── Сохранение и выход ──
+let toastTimer;
+function toast(text, bad) {
+  const t = $("toast");
+  t.textContent = text;
+  t.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = "toast" + (bad ? " bad" : ""); }, bad ? 7000 : 3200);
+}
+function finish(kind, data) {
+  finished = true;
+  dirty = false;
+  $("editor").hidden = true;
+  const back = "Вернитесь в терминал — эту вкладку можно закрыть.";
+  const [icon, title, ...text] = {
+    saved: ["✓", "Разметка сохранена", "Файл ", "code", ` рядом с документом: ${data.describe || ""}. ${back}`],
+    cleared: ["✓", "Разметка снята", `Документ будет распознан целиком. ${back}`],
+    cancelled: ["·", "Разметка не изменена", "Можно закрыть эту вкладку."],
+  }[kind];
+  $("doneIcon").textContent = icon;
+  $("doneTitle").textContent = title;
+  $("doneText").textContent = "";
+  for (const part of text) {
+    if (part !== "code") { $("doneText").append(part); continue; }
+    const code = document.createElement("code");
+    code.textContent = data.marks_file || D.marksFile;
+    $("doneText").append(code);
+  }
+  $("done").hidden = false;
+  document.querySelectorAll("button").forEach(b => { b.disabled = true; });
+}
+async function post(path, body) {
+  let res;
+  try {
+    res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  } catch {
+    throw new Error(`Нет связи с parsebench. Если терминал закрыт, запустите разметку снова: parsebench mark "${D.name}"`);
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ? `${data.error.message} ${data.error.hint || ""}` : `Ошибка ${res.status}`);
+  return data;
+}
+async function save() {
+  if (saving || finished) return;
+  if (!count() && !confirm("Все страницы отмечены «пропустить» — распознавать будет нечего. Сохранить всё равно?")) return;
+  saving = true;
+  $("saveBtn").disabled = true;
+  try {
+    const data = await post("save", payload());
+    finish(data.cleared ? "cleared" : "saved", data);
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    saving = false;
+    if (!finished) $("saveBtn").disabled = false;
+  }
+}
+$("saveBtn").addEventListener("click", save);
+$("cancelBtn").addEventListener("click", async () => {
+  if (dirty && !confirm("Выйти без сохранения? Изменения пропадут.")) return;
+  try { await post("cancel"); finish("cancelled", {}); } catch (err) { toast(err.message, true); }
+});
+$("allBtn").addEventListener("click", () => setAll(true));
+$("noneBtn").addEventListener("click", () => setAll(false));
+$("resetBtn").addEventListener("click", () => {
+  if (!confirm("Сбросить разметку? Все страницы снова будут распознаваться, области удалятся.")) return;
+  remember();
+  for (let p = 1; p <= N; p++) on[p] = true;
+  regions = {};
+  renderAll();
+});
+window.addEventListener("beforeunload", (e) => { if (dirty && !finished) { e.preventDefault(); e.returnValue = ""; } });
+
+// ── Старт ──
+$("docName").textContent = D.name;
+$("docMeta").textContent = (D.kind === "image" ? "фото" : `${N} стр.`) + ` · файл разметки ${D.marksFile}`;
+$("saveKey").textContent = mac ? "⌘S" : "Ctrl S";
+if (D.kind === "image") $("edOnText").textContent = "Распознавать фото";
+$("undoKey").textContent = mac ? "⌘Z" : "Ctrl Z";
+if (D.warning) { $("warning").textContent = D.warning; $("warning").hidden = false; }
+buildGrid();
+renderAll();
+if (N === 1) openEditor(1);  // у фото и одностраничного PDF размечать можно только области
+</script>
+</body>
+</html>

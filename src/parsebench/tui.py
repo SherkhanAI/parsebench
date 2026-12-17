@@ -22,7 +22,7 @@ from textual.app import App, ComposeResult
 from textual.containers import Vertical, VerticalScroll
 from textual.widgets import Input, Static
 
-from parsebench import __version__, docscan, outputs, studio
+from parsebench import __version__, docscan, marks, markserver, outputs, studio
 from parsebench.dialogs import ChoiceDialog
 from parsebench.arena import Snapshot, fingerprint, number_delta
 from parsebench.docinput import CONVERTIBLE_EXTS, DOC_EXTS, check_input, normalize_path
@@ -161,6 +161,8 @@ class Arena(App):
         self.hardware = None
         self.facts = None
         self.steps: list[list] = []
+        self.marking: markserver.MarkSession | None = None  # открыта страница разметки в браузере
+        self.marks_cache: tuple | None = None
 
     def compose(self) -> ComposeResult:
         with Vertical(id="frame"):
@@ -447,9 +449,12 @@ class Arena(App):
             tools.update(self.output_actions())
             tools.display = True
         elif self.view == "plan" and (not self.explain or time.monotonic() - self.cue_start >= studio.INTRO_TIME):
-            tools.update(actions(("P  Выбрать ответы", "answers"),
-                                 ("O  Сменить файл" if self.doc else "O  Открыть файл", "browse('file')"),
-                                 ("Enter  Далее", "next_step")))
+            buttons = [("P  Выбрать ответы", "answers"),
+                       ("O  Сменить файл" if self.doc else "O  Открыть файл", "browse('file')"),
+                       ("Enter  Далее", "next_step")]
+            if marks.markable(self.doc):
+                buttons.insert(2, ("M  Разметка", "mark"))
+            tools.update(actions(*buttons))
             tools.display = True
         msg = self.query_one("#message", Static)
         message = "Остановить свой прогон и выйти? Нажмите Q ещё раз." if self.stopping else self.message
@@ -527,6 +532,9 @@ class Arena(App):
             head.append("\nДокумент   ", STONE).append(set_cell_size(self.doc.name, min(40, len(self.doc.name))), f"bold {CREAM}")
             if self.facts:
                 head.append(f"   {self.facts.pages} стр.", STONE)
+            mark = self.marks_line()
+            if mark:
+                head.append("\nРазметка   ", STONE).append(*mark)
         if self.query_text:
             head.append("\nЗадача     ", STONE)
             head.append(textwrap.shorten(self.query_text, width=width - 12, placeholder="…"), CREAM)
@@ -578,9 +586,17 @@ class Arena(App):
         info = Text(f"  {self.doc}\n\n  {', '.join(self.selected_ids())}\n")
         scope = "весь PDF" if self.full else f"до {self.sample} стр."
         info.append(f"  {' + '.join(self.plan.languages).upper()}   ·   {scope}   ·   {self.plan.dpi} DPI\n")
-        if self.doc.suffix.lower() == ".pdf":
-            info.append("\n").append(actions(("A  Вернуться к выборке" if self.full else "A  Распознать весь PDF", "full_pdf")))
-            info.append("\nВесь PDF может занять больше времени и места.\n", STONE)
+        mark = self.marks_line()
+        if mark:
+            info.append("  Разметка   ", STONE).append(*mark).append("\n")
+        pdf = self.doc.suffix.lower() == ".pdf"
+        buttons = [("A  Вернуться к выборке" if self.full else "A  Распознать весь PDF", "full_pdf")] if pdf else []
+        if marks.markable(self.doc):
+            buttons.append(("M  Разметить страницы" if pdf else "M  Выделить область", "mark"))
+        if buttons:
+            info.append("\n").append(actions(*buttons))
+            info.append("\nВесь PDF может занять больше времени и места.\n" if pdf else
+                        "\nМожно распознать только часть фото или скрыть печать и подпись.\n", STONE)
         if studio.limits(self.plan):
             info.append("  " + studio.limits(self.plan) + "\n", AMBER)
         if self.plan.min_num_f1 is not None:
@@ -760,6 +776,13 @@ class Arena(App):
         if key == "q":
             self.action_leave()
             return
+        if self.marking:  # пока открыта разметка, запуск и смена файла ждут
+            if key == "escape":
+                self.marking.stop()
+            else:
+                self.notice = "Сохраните разметку в браузере или нажмите Esc, чтобы её закрыть."
+                self.paint()
+            return
         self.stopping = False
         self.message = self.notice = ""
         if key == "escape":
@@ -780,6 +803,9 @@ class Arena(App):
             return
         elif self.view in ("plan", "confirm") and key in ("o", "ctrl+o", "щ"):
             self.action_browse("file")
+            return
+        elif self.view in ("plan", "confirm") and key in ("m", "ь"):
+            self.action_mark()
             return
         elif self.view == "plan" and key in ("e", "у"):
             self.index = 0
@@ -927,7 +953,7 @@ class Arena(App):
             self.paint()
 
     def action_confirm_run(self):
-        if self.view != "confirm" or self.busy or self.choosing or not self.chosen:
+        if self.view != "confirm" or self.busy or self.choosing or self.marking or not self.chosen:
             return
         self.started = time.monotonic()
         self.view, self.busy, self.index = "results", True, 0
@@ -977,7 +1003,7 @@ class Arena(App):
 
     @work(group="dialogs")
     async def action_browse(self, kind: str):
-        if self.choosing or self.view not in ("home", "input", "plan", "confirm"):
+        if self.choosing or self.marking or self.view not in ("home", "input", "plan", "confirm"):
             return
         if self.view in ("plan", "confirm") and not self.chosen:
             self.message = "Сначала выберите модель."
@@ -1003,6 +1029,59 @@ class Arena(App):
         finally:
             self.choosing = False
             self.paint()
+
+    def marks_line(self) -> tuple[str, str] | None:
+        """«5 из 12 стр., 2 области» для строки «Разметка»; пересчёт, только когда файл изменился."""
+        if not marks.markable(self.doc):
+            return None
+        try:
+            key = (self.doc, marks.marks_path(self.doc).stat().st_mtime_ns)
+        except OSError:
+            return None  # разметки нет — документ целиком
+        if not self.marks_cache or self.marks_cache[0] != key:
+            try:
+                found = marks.load_marks(self.doc)
+                value = (found.describe(marks.page_count(self.doc)), MINT) if found else None
+            except (marks.MarksError, OSError, ValueError):
+                value = ("файл с ошибкой · M — разметить заново", CORAL)
+            self.marks_cache = (key, value)
+        return self.marks_cache[1]
+
+    @work(group="marks", exclusive=True)
+    async def action_mark(self):
+        """Открыть страницу разметки в браузере и дождаться сохранения; Esc в арене закрывает её."""
+        if self.marking or self.choosing or self.busy or self.view not in ("plan", "confirm"):
+            return
+        if not marks.markable(self.doc):
+            self.message = "Разметка — для одного PDF или фото. Выберите файл клавишей O."
+            self.paint()
+            return
+        self.message = self.notice = ""
+        session = markserver.MarkSession(self.doc)
+        try:
+            url = await asyncio.to_thread(session.start)
+            self.marking = session
+            self.notice = "Разметка открыта в браузере. Нажмите там «Сохранить». Esc — закрыть."
+            self.paint()
+            try:
+                await asyncio.to_thread(outputs.open_url, url)
+            except OSError:
+                self.notice = f"Откройте в браузере: {url}   Esc — закрыть."
+                self.paint()
+            result = await asyncio.to_thread(session.wait, markserver.TIMEOUT_MIN * 60)
+            if result and result.get("saved"):
+                self.marks_cache = None
+                self.notice = ("✓ Разметка снята: документ целиком" if result["cleared"]
+                               else f"✓ Разметка сохранена: {result['describe']}")
+            else:
+                self.notice = "Разметка не изменена."
+        except Exception as exc:  # битый PDF, занятый порт: арена остаётся рабочей
+            self.message = f"x Не удалось открыть разметку. {str(exc).splitlines()[0] if str(exc) else type(exc).__name__}"
+        finally:
+            await asyncio.to_thread(session.stop)
+            self.marking = None
+            if self.is_running:
+                self.paint()
 
     def output_actions(self):
         return actions(("← Назад" if self.view == "detail" else "Текст", "toggle_text"),
@@ -1155,3 +1234,5 @@ class Arena(App):
 
     def on_unmount(self):
         self.stop_process()
+        if self.marking:
+            self.marking.stop()

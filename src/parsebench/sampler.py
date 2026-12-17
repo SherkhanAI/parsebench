@@ -9,7 +9,8 @@ from pathlib import Path
 import pypdfium2 as pdfium
 from PIL import Image, ImageOps
 
-from parsebench.docinput import CONVERTIBLE_EXTS, convert_heic, find_reference, list_documents, page_slug
+from parsebench.docinput import CONVERTIBLE_EXTS, DocInputError, convert_heic, find_reference, list_documents, page_slug
+from parsebench.marks import apply_regions, load_marks, marks_path, region_note, region_text
 from parsebench.metrics import extract_numbers
 from parsebench.schema import PageMeta
 
@@ -120,9 +121,11 @@ def inspect_documents(
     files = list_documents(input_path)
 
     candidates: list[tuple[float, dict]] = []
+    marked_out: list[Path] = []  # документы, у которых разметка убрала все страницы
 
     used_stems: set[str] = set()
     for orig in files:
+        marks = load_marks(orig)  # разметка лежит рядом с документом человека: отчёт.marks.json
         f = convert_heic(orig, out_dir / "converted") if orig.suffix.lower() in CONVERTIBLE_EXTS else orig
         stem = page_slug(f.stem)
         while stem in used_stems:  # «отчёт.pdf» и «отчёт.png» не должны затирать друг друга
@@ -131,36 +134,51 @@ def inspect_documents(
         if f.suffix.lower() == ".pdf":
             doc = pdfium.PdfDocument(str(f))
             n_pages = len(doc)
+            # Пропущенные в разметке страницы не распознаём совсем, даже если их назвали в --pages
+            allowed = [i for i in range(n_pages) if not marks or marks.allows(i + 1)]
             # Scan either explicit pages or up to 60 evenly spaced pages for speed on 250p reports
             if explicit_pages:
-                indices = [p - 1 for p in explicit_pages if 1 <= p <= n_pages]
-            elif n_pages <= 40:
-                indices = list(range(n_pages))
+                keep = set(allowed)
+                indices = [p - 1 for p in explicit_pages if 1 <= p <= n_pages and p - 1 in keep]
+            elif len(allowed) <= 40:
+                indices = allowed
             else:
-                step = max(1, n_pages // 45)
-                indices = list(range(0, n_pages, step))
+                step = max(1, len(allowed) // 45)
+                indices = allowed[::step]
+            if marks and not allowed:
+                marked_out.append(orig)
 
             for idx in indices:
                 page = doc[idx]
-                raw_txt = page.get_textpage().get_text_bounded()
-                cleaned, dirty = clean_pdf_text(raw_txt)
+                regions = marks.regions_for(idx + 1) if marks else []
+                full, dirty = clean_pdf_text(page.get_textpage().get_text_bounded())
+                cleaned = full
+                if regions:  # эталон — только текст размеченной части страницы
+                    cleaned, _ = clean_pdf_text(region_text(page, regions))
                 ref = find_reference(f, idx + 1, n_pages)
                 scripts = detect_scripts(cleaned)
                 # Cheap complexity estimate before full render
-                prelim = score_complexity(cleaned if len(cleaned) >= 40 else None, 0.15, scripts)
+                has_text = len(full) >= 40 and bool(cleaned)
+                prelim = score_complexity(cleaned if has_text else None, 0.15, scripts)
                 candidates.append((prelim, {
                     "kind": "pdf",
                     "file": f,
                     "stem": stem,
                     "page_num": idx + 1,
                     "cleaned": cleaned,
+                    "full": full,
                     "dirty": dirty,
                     "scripts": scripts,
                     "ref": ref,
+                    "regions": regions,
                 }))
             doc.close()
         else:
-            img = ImageOps.exif_transpose(Image.open(f)).convert("RGB")
+            if marks and not marks.allows(1):
+                marked_out.append(orig)
+                continue
+            regions = marks.regions_for(1) if marks else []
+            img = apply_regions(ImageOps.exif_transpose(Image.open(f)).convert("RGB"), regions)
             dark = compute_dark_pixel_ratio(img)
             prelim = score_complexity(None, dark, {}) if dark >= BLANK_DARK else 0.0
             candidates.append((prelim, {
@@ -173,7 +191,13 @@ def inspect_documents(
                 "scripts": {},
                 "ref": find_reference(orig, 1, 1),
                 "orig": orig,
+                "regions": regions,
             }))
+
+    if not candidates and marked_out:
+        name = marked_out[0].name
+        raise DocInputError(f"Разметка пропускает все страницы: {marks_path(marked_out[0]).name}.",
+                            f'Включите хотя бы одну страницу: parsebench mark "{name}"')
 
     # Самые сложные страницы, но с эталоном хотя бы половина выборки (если такие есть):
     # иначе «самыми сложными» всегда оказываются сканы, а точность на них посчитать нечем.
@@ -203,6 +227,9 @@ def inspect_documents(
             doc.close()
         else:
             img = ImageOps.exif_transpose(Image.open(f)).convert("RGB")
+        regions = item["regions"]
+        page_dark = compute_dark_pixel_ratio(img) if regions else 0.0
+        img = apply_regions(img, regions)  # обрезка по областям «parse», белые «skip»; меняет sha страницы
 
         if max(img.size) > max_side:
             img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
@@ -210,7 +237,13 @@ def inspect_documents(
 
         dark = compute_dark_pixel_ratio(img)
         cleaned = item["cleaned"]
-        ptype = classify_page(cleaned, item["dirty"], dark)
+        if regions and item["kind"] == "pdf":
+            # Тип страницы — по всему текстовому слою: короткий текст области не делает её «сканом»
+            ptype = classify_page(item["full"], item["dirty"], page_dark)
+            if ptype == "digital-clean" and not cleaned:
+                ptype = "scanned"  # в выделенной части нет текстового слоя (например, вставленная картинка)
+        else:
+            ptype = classify_page(cleaned, item["dirty"], dark)
         gt = cleaned if ptype == "digital-clean" else None
         gt_source = "pdf-text" if gt else None
         scripts = item["scripts"]
@@ -224,6 +257,8 @@ def inspect_documents(
         notes = []
         if dark < BLANK_DARK:
             notes.append("похоже на пустую страницу")
+        if regions:
+            notes.append(region_note(regions))
         if gt_source == "reference-file":
             notes.append(f"эталон: {item['ref'].name}")
         elif ptype == "scanned":

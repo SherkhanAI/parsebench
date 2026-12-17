@@ -47,6 +47,11 @@ When the person describes their computer and task in words ("16 GB MacBook, Kaza
    ```bash
    parsebench dataset inspect ./docs --sample 6 --out .parsebench --json
    ```
+   If the person wants to skip pages or parse only part of a page (a table, no header/stamp/signature), let them mark it:
+   ```bash
+   parsebench mark report.pdf --no-open --json   # line 1: {"event":"ready","url":...} → give the url to the person
+   ```
+   Line 2 arrives after they press «Сохранить» (`saved`, `summary`, `marks`). Marks live in `report.marks.json` next to the document and are applied automatically by `dataset inspect`, `eval run` and the TUI. You may also write that file yourself: `{"version": 1, "pages": {"include": "all" | [pages], "skip": [pages]}, "regions": {"<page>": [{"box": [x0, y0, x1, y1], "mode": "parse" | "skip"}]}}` with boxes in 0..1 fractions of the displayed page from the top-left corner.
 4. **Run combination evals (isolated subprocess per combo + atomic per-page cache):**
    ```bash
    parsebench eval run ./docs --workflow financial-ru-kk --out .parsebench --json

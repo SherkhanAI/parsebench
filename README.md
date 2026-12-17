@@ -28,6 +28,7 @@
 - **Suggests 2–3 models and explains why.** Matches your description (or three short choices: language, document type, priority) to measured benchmarks and your hardware, showing estimated speed, memory, and why other models were skipped.
 - **Runs them on your pages.** Tests sampled pages (or a whole PDF) in isolated subprocesses with per-page caching. Supports PDF, PNG, JPG, WEBP, TIFF, and HEIC (iPhone photos via `sips` on macOS).
 - **Shows which model read best.** Measures accuracy whenever a reference text exists (clean PDF text layer or a sidecar `.txt`/`.md` file) and runs four deterministic zero-label health checks when it does not. Generates a standalone local `report.html` with side-by-side comparison and Blind Human A/B voting.
+- **Lets you mark what matters.** `parsebench mark report.pdf` opens a local page in your browser: click pages to skip them, or drag a box to parse only one area or hide a header, stamp, or signature. Every later run uses the marks automatically.
 - **Assembles the final document from the best page answers.** Pin any model's output on any page (`Space`), let parsebench pick the best answer for the rest, and save one TXT, Markdown, or JSON file (`Ctrl+S`) — or export the winning pipeline as standalone Python code (`pipeline.py`).
 - **Stays local by default.** Your documents stay on your machine unless you explicitly opt into an OpenAI-compatible Vision API.
 
@@ -110,7 +111,7 @@ parsebench --classic         # previous step-by-step terminal wizard
 
 1. **Home (`Подбор OCR`)** — describe your documents in plain words (or press `Ctrl+P` to choose language, document type, and priority from three menus). Attach a document with `Ctrl+O` (Finder on macOS) or `Ctrl+L` (type, paste, or drag a path), or pick a recent run/file with `↑` `↓`.
 2. **Plan (`План проверки`)** — review the detected task, your hardware, and up to three local models with benchmark score, estimated speed, RAM, and pipeline diagram. Toggle models with `Space`, change sample size (`1`–`16` pages) with `-` / `+`, edit the task with `E`, reopen questions with `P`, or switch the file with `O`.
-3. **Confirm (`Подтверждение`)** — verify languages, page count, DPI, and limits. For a single PDF, press `A` to switch between sampled pages and all pages (`--pages all`). Press `Enter` to start a run in `.parsebench/arena-*`.
+3. **Confirm (`Подтверждение`)** — verify languages, page count, DPI, and limits. For a single PDF, press `A` to switch between sampled pages and all pages (`--pages all`). Press `M` to [mark pages and regions](#3-mark-pages-and-regions-parsebench-mark) in the browser; the `Разметка` line then shows what is marked (`5 из 12 стр., 2 области`). Press `Enter` to start a run in `.parsebench/arena-*`.
 4. **Results (`Арена OCR`) & Page detail (`Разбор страницы`)** — watch progress per model (score, `Num-F1`, s/page, RAM, ok/errors) and inspect each page's quality bar. Press `Enter` to compare OCR text against the reference and inspect missing/extra numbers. Press `Space` to pick a model for the current page in the assembled document, `Ctrl+S` to save, `H` to open `report.html`, or `F` to open the run folder.
 
 **Main keys:**
@@ -118,8 +119,8 @@ parsebench --classic         # previous step-by-step terminal wizard
 | Screen | Keys | Action |
 |---|---|---|
 | Home | `Ctrl+P` · `Ctrl+O` · `Ctrl+L` · `Tab` | Pick answers · open file (Finder on macOS) · type path · cycle prompt examples |
-| Plan | `↑` `↓` · `Space` · `-` `+` · `Enter` | Select model · enable/disable model · change sample pages (1–16) · continue |
-| Confirm | `A` · `Enter` · `Esc` | Toggle full PDF vs sample · start local OCR run · back to plan |
+| Plan | `↑` `↓` · `Space` · `-` `+` · `M` · `Enter` | Select model · enable/disable model · change sample pages (1–16) · mark pages and regions · continue |
+| Confirm | `A` · `M` · `Enter` · `Esc` | Toggle full PDF vs sample · mark pages and regions · start local OCR run · back to plan |
 | Results | `↑` `↓` · `←` `→` · `W` · `S` | Select model · switch page · jump to worst page · toggle full-run vs current-page table |
 | Results / Detail | `Enter` · `Space` · `Ctrl+S` · `H` · `F` | Open full page text · pin model for this page · save TXT/MD/JSON · open HTML compare · open folder |
 | Any | `Esc` · `Q` | Back (or stop active run) · quit (press `Q` twice to stop an active run) |
@@ -162,6 +163,8 @@ parsebench workflow list                        # list built-in workflows
 parsebench workflow get financial-ru-kk         # show workflow combos and constraints
 parsebench init --lang ru,kk --out parsebench.yaml
 parsebench dataset inspect ./my_pdfs --sample 6 --out .parsebench
+parsebench mark report.pdf                      # mark pages and regions in the browser → report.marks.json
+parsebench mark report.pdf --no-open --timeout 60   # only print the local address, wait up to 60 min
 parsebench eval run ./my_pdfs --workflow financial-ru-kk --out .parsebench --open
 parsebench eval run ./my_pdfs --config parsebench.yaml --max-latency 10 --min-num-f1 90
 parsebench eval run report.pdf --pages all --out .parsebench
@@ -205,6 +208,35 @@ parsebench decide bench labels_t3.jsonl \
 ```
 
 Model specs: `rules`, `mlx:<hf_repo>`, `decider:<hf_repo>`, `openai:<model>@<base_url>`. Background notes: [`research/decision_models.md`](https://github.com/SherkhanAI/parsebench/blob/main/research/decision_models.md).
+
+</details>
+
+### 3. Mark pages and regions (`parsebench mark`)
+
+Reports often have covers, appendices, headers, stamps, and signatures you do not want to parse, or you only care about one table. Mark them once:
+
+```bash
+parsebench mark report.pdf              # opens a local page in your browser
+parsebench mark report.pdf --no-open    # only print the address (remote shell, AI agents)
+```
+
+- **Pages:** click a page to skip it, click again to bring it back (`Shift`-click marks a range).
+- **Regions:** press «Области» under a page and drag a box: «Распознать только это» (parse only this area, key `1`) or «Скрыть это» (hide a header, stamp, or signature, key `2`). «На все страницы» copies the boxes to every selected page, and `V` shows exactly what the model will see.
+- **Save:** the marks are written next to the document as `report.marks.json`, and the command prints a summary. `eval run`, `dataset inspect`, and the TUI apply them automatically, with no extra flags. In the TUI, press `M` on the plan or confirm screen.
+
+Skipped pages are never parsed, even with `--pages` or "whole PDF". A page with "parse" boxes is cropped to them, "skip" boxes are painted white, and the PDF text-layer reference is cut to the same area (a character counts if its center is inside). Reference files you wrote yourself (`report.p3.txt`) are used as they are, so they should describe the marked area. Changing marks re-renders only the affected pages; cached OCR results for unchanged pages are reused.
+
+<details>
+<summary>Marks file format (for scripts and AI agents)</summary>
+
+```json
+{"version": 1,
+ "pages": {"include": "all", "skip": [1, 12]},
+ "regions": {"3": [{"box": [0.05, 0.12, 0.95, 0.55], "mode": "parse"},
+                   {"box": [0.6, 0.85, 0.95, 0.98], "mode": "skip"}]}}
+```
+
+`include` is `"all"` or a list of 1-based pages, and `skip` always wins. `box` is `[x0, y0, x1, y1]` in fractions (0..1) of the page as displayed, from the top-left corner. Photos use page `1`. The page is served from `127.0.0.1` on a random port with a random token in the URL; it loads no external scripts or fonts and stops after saving, `Ctrl+C`, or `--timeout` (30 minutes by default).
 
 </details>
 
@@ -264,7 +296,10 @@ parsebench doctor --json
 parsebench recommend --lang kk,ru --docs financial --where local --ram 16 --json
 parsebench eval run ./my_pdfs --workflow financial-ru-kk --out .parsebench --json
 parsebench pipeline export .parsebench --winner --out ./ocr_service --json
+parsebench mark report.pdf --no-open --json     # line 1: {"event": "ready", "url"}; line 2: the saved result
 ```
+
+`mark --json` is the one streaming command: it prints the `url` for the person immediately and a second JSON line (`saved`, `summary`, `marks`) once they save. An agent can also write `report.marks.json` itself using the [format above](#3-mark-pages-and-regions-parsebench-mark); `eval run --json` lists the applied marks in `marks`.
 
 In `recommend --json`, `recommendation.intent_sources` reports whether each field came from `flag`, `text`, `model`, `default`, or `hardware`, and `clarify_ru` lists ambiguities to confirm before running a long evaluation. Cloud APIs are never enabled from free text alone — an agent must pass `--where cloud` only after explicit user confirmation.
 
@@ -275,6 +310,7 @@ In `recommend --json`, `recommendation.intent_sources` reports whether each fiel
 - **Documents stay local by default.** The interactive TUI disables cloud presets. `parsebench recommend` never enables cloud models from free-text input — only when you explicitly pass `--where cloud`. The built-in text intent parser (`t1_student.json`, 0.37 MB pure Python) runs offline.
 - **Model weight downloads.** The first time you run a local model (`ppocr5_cpu`, MLX VLMs, or PyTorch layout models), weights are downloaded from Hugging Face into the local cache (`~/.cache/huggingface/hub` or `HF_HUB_CACHE`). For `ppocr5_cpu`, revisions are pinned and you can point `PARSEBENCH_CPU_OCR_DIR` to pre-downloaded ONNX files for offline machines. No document data is sent during weight downloads.
 - **Optional external API.** Pages leave your machine only if you explicitly choose `openai_gpt4o_mini` (or configure an `openai_compat` entry in `parsebench.yaml`), or if you pass `--llm` to `recommend` with an API key set and without local-only constraints. Before sending pages in `eval run`, parsebench prints a warning with the target endpoint URL. You can also point `base_url` to a local server (vLLM or Ollama on `localhost`).
+- **Marking page.** `parsebench mark` serves its page only on `127.0.0.1` with a random token in the URL. Page images are rendered on your machine and are never uploaded.
 - **Sharing `report.html`.** The HTML report works offline over `file://` with zero external CDN dependencies, and embeds page images, OCR text, and any reference text inside the file. Treat `report.html` with the same confidentiality as the source documents.
 
 ---

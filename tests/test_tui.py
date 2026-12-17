@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from parsebench.arena import Snapshot, number_delta
 from parsebench.hardware import HardwareProfile
@@ -428,4 +429,108 @@ def test_choosing_a_document_shows_real_steps_then_plain_plan(tmp_path, monkeypa
             plain = app.query_one("#data").render().plain
             assert "Быстрый OCR на процессоре" in plain and "Почему:" in plain
             assert app.query_one("#body").max_scroll_y == 0
+    asyncio.run(check())
+
+
+def _pdf(path, pages=4):
+    image = Image.new("RGB", (120, 160), "white")
+    image.save(path, save_all=True, append_images=[image] * (pages - 1))
+    return path
+
+
+def test_marks_line_and_marking_key_keep_80x24(tmp_path, monkeypatch):
+    from parsebench import tui
+    from parsebench.marks import marks_path, parse_marks, save_marks
+
+    monkeypatch.chdir(tmp_path)
+    doc = _pdf(tmp_path / "отчёт.pdf")
+    save_marks(doc, parse_marks({"pages": {"skip": [2]}, "regions": {"1": [{"box": [0, 0, 1, 0.1], "mode": "skip"}]}}))
+    monkeypatch.setattr(tui, "profile_hardware", lambda: HardwareProfile(ram_gb=8, backends={"onnx_cpu": True}))
+    opened = []
+    monkeypatch.setattr(tui.outputs, "open_url", opened.append)
+
+    class Saves:  # браузер «сохранил» новую разметку
+        def __init__(self, path):
+            self.path = path
+
+        def start(self):
+            return "http://127.0.0.1:1/t/"
+
+        def wait(self, timeout):
+            marks = parse_marks({"pages": {"include": [1, 3]}})
+            save_marks(self.path, marks)
+            return {"saved": True, "cleared": False, "describe": marks.describe(4)}
+
+        def stop(self):
+            pass
+
+    monkeypatch.setattr(tui.markserver, "MarkSession", Saves)
+
+    async def check():
+        app = tui.Arena(doc, motion=False)
+        async with app.run_test(size=(80, 24)) as pilot:
+            await app.planning.wait()
+            await pilot.pause()
+            body = app.query_one("#body")
+            assert "Разметка   3 из 4 стр., 1 область" in app.query_one("#intro").render().plain
+            assert "M  Разметка" in app.query_one("#tools").render().plain
+            assert body.max_scroll_y == 0
+            await pilot.press("m")
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            assert opened == ["http://127.0.0.1:1/t/"] and app.marking is None
+            assert "Разметка сохранена: 2 из 4 стр." in app.notice
+            assert "Разметка   2 из 4 стр." in app.query_one("#intro").render().plain
+            await pilot.press("enter")
+            assert app.view == "confirm" and body.max_scroll_y == 0
+            plain = app.query_one("#data").render().plain
+            assert "Разметка   2 из 4 стр." in plain and "M  Разметить страницы" in plain
+            marks_path(doc).write_text("{", encoding="utf-8")  # битый файл: подсказка, а не падение
+            await pilot.press("a")
+            assert "файл с ошибкой" in app.query_one("#data").render().plain
+    asyncio.run(check())
+
+
+def test_escape_closes_marking_and_blocks_run(tmp_path, monkeypatch):
+    import threading
+    from parsebench import tui
+
+    monkeypatch.chdir(tmp_path)
+    doc = _pdf(tmp_path / "scan.pdf", pages=2)
+    monkeypatch.setattr(tui, "profile_hardware", lambda: HardwareProfile(ram_gb=8, backends={"onnx_cpu": True}))
+    monkeypatch.setattr(tui.outputs, "open_url", lambda url: None)
+    monkeypatch.setattr(tui.Arena, "launch", lambda self: pytest.fail("run started while marking"))
+
+    class Waits:  # человек ещё размечает в браузере
+        def __init__(self, path):
+            self.done = threading.Event()
+
+        def start(self):
+            return "http://127.0.0.1:1/t/"
+
+        def wait(self, timeout):
+            self.done.wait(timeout)
+            return None
+
+        def stop(self):
+            self.done.set()
+
+    monkeypatch.setattr(tui.markserver, "MarkSession", Waits)
+
+    async def check():
+        app = tui.Arena(doc, motion=False)
+        async with app.run_test(size=(80, 24)) as pilot:
+            await app.planning.wait()
+            await pilot.press("enter", "m")
+            for _ in range(50):
+                if app.marking:
+                    break
+                await pilot.pause(0.02)
+            assert app.marking and app.view == "confirm"
+            await pilot.press("enter")
+            assert app.view == "confirm" and not app.busy and "Esc" in app.notice
+            await pilot.press("escape")
+            await app.workers.wait_for_complete()
+            assert app.marking is None and app.view == "confirm" and app.notice == "Разметка не изменена."
+            assert not (tmp_path / "scan.marks.json").exists()
     asyncio.run(check())

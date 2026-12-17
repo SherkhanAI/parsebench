@@ -25,7 +25,7 @@ def test_lang_completion():
 
 def test_help_fits_80_columns_and_is_russian():
     r = CliRunner()
-    for args in (["--help"], ["eval", "run", "--help"], ["recommend", "--help"]):
+    for args in (["--help"], ["eval", "run", "--help"], ["recommend", "--help"], ["mark", "--help"]):
         res = r.invoke(cli.app, args, env={"COLUMNS": "80", "NO_COLOR": "1"}, terminal_width=80)
         assert res.exit_code == 0, res.output
         text = ANSI.sub("", res.output)

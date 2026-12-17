@@ -27,6 +27,7 @@ from parsebench.recommender import recommend_configuration, save_plan_to_yaml
 from parsebench.sampler import inspect_documents
 from parsebench.schema import ComboSpec, PageMeta, RunRecord
 from parsebench.docinput import reference_fingerprint
+from parsebench.marks import marks_fingerprint, marks_report
 from parsebench.ui import out as ui_out
 from parsebench.ui import (
     reference_summary,
@@ -40,6 +41,7 @@ from parsebench.ui import (
     console,
     fail,
     gap,
+    heading,
     item,
     render_arena_footer,
     render_banner,
@@ -590,6 +592,94 @@ def dataset_inspect(
     render_manifest_table(manifest, out)
 
 
+# ── mark ─────────────────────────────────────────────────────────────────────
+
+def _ndjson(data: Any) -> None:
+    """Одна JSON-строка: `mark --json` сначала отдаёт адрес, потом итог (агент передаёт адрес человеку)."""
+    sys.stdout.write(json.dumps(data, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+@app.command(rich_help_panel=P_DATA)
+def mark(
+    path: Path | None = typer.Argument(None, help="PDF или фото (если не указать — откроется выбор)"),
+    no_open: bool = typer.Option(False, "--no-open", help="Не открывать браузер, только напечатать адрес"),
+    timeout: float = typer.Option(30, "--timeout", help="Сколько минут ждать сохранения"),
+    as_json: bool = typer.Option(False, "--json", help="JSON-строки для агентов: адрес, затем итог"),
+) -> None:
+    """Отметить страницы и области документа в браузере.
+
+    Можно пропустить страницы, выделить нужную часть или скрыть шапку, печать, подпись.
+    Разметка сохраняется рядом с документом (отчёт.pdf → отчёт.marks.json),
+    eval run, dataset inspect и арена применяют её сами.
+
+    Пример:  parsebench mark report.pdf
+    """
+    from parsebench.markserver import MarkSession
+    from parsebench.marks import marks_path
+
+    doc = _resolve_doc_path(path, as_json=as_json)
+    if doc.is_dir():
+        fail("Разметка делается для одного файла.", "Укажите PDF или фото: parsebench mark report.pdf", as_json=as_json)
+    session = MarkSession(doc)
+    try:
+        url = session.start()
+    except Exception as e:  # pypdfium2 / PIL / занятый порт
+        session.stop()
+        fail(f"Не удалось открыть документ для разметки: {e}",
+             "Файл повреждён или защищён паролем. Попробуйте пересохранить его.", as_json=as_json)
+    pages = "фото" if session.n_pages == 1 and doc.suffix.lower() != ".pdf" else f"{session.n_pages} стр."
+    if as_json:
+        _ndjson({"event": "ready", "url": url, "document": str(doc.resolve()), "pages": session.n_pages,
+                 "marks_file": str(marks_path(doc).resolve())})
+    else:
+        heading(f"Разметка {doc.name}", pages)
+        if session.warning:
+            item("!", session.warning, AMBER)
+        command_hint("Страница разметки (только на этом компьютере):", url)
+        ui_out(f"[{STONE}]Отметьте страницы и области, затем нажмите «Сохранить». Ctrl+C — выйти без сохранения.[/]")
+    if not no_open:
+        try:
+            from parsebench.outputs import open_url
+
+            open_url(url)
+        except OSError as e:
+            if not as_json:
+                item("!", str(e), AMBER)
+    try:
+        result = session.wait(timeout * 60)
+    except KeyboardInterrupt:
+        session.stop()
+        if as_json:
+            _ndjson({"event": "cancelled", "saved": False})
+        else:
+            gap()
+            console.print(f"[{STONE}]Отменено. Разметка не изменена.[/]")
+        raise typer.Exit(130)
+    finally:
+        session.stop()
+    if result is None:
+        fail(f"Время ожидания вышло ({timeout:g} мин). Разметка не изменена.",
+             f'Запустите снова: parsebench mark "{doc.name}"', as_json=as_json, code=1)
+    if not result.get("saved"):
+        if as_json:
+            _ndjson({"event": "cancelled", "saved": False})
+        else:
+            gap()
+            item("·", "Разметка не изменена.", STONE)
+        return
+    if as_json:
+        _ndjson({"event": "saved", **result})
+        return
+    gap()
+    if result["cleared"]:
+        item("+", "Разметка снята: документ снова распознаётся целиком.")
+    else:
+        item("+", f"Разметка сохранена: [bold {CREAM}]{short_path(result['marks_file'])}[/]  ·  {result['describe']}")
+    gap()
+    command_hint("Проверка с разметкой:", f'parsebench eval run "{short_path(doc)}"')
+
+
 # ── eval run / report ────────────────────────────────────────────────────────
 
 @eval_app.command("run")
@@ -683,6 +773,9 @@ def eval_run(
             explicit = [int(x.strip()) for x in pages.split(",") if x.strip()] if pages else None
         except ValueError:
             fail("Некорректный список страниц.", "Укажите --pages 1,3 или --pages all.", as_json=as_json)
+    # Разметка рядом с документом (отчёт.marks.json): входит в ключ кэша страниц
+    marks_fp = marks_fingerprint(doc_path)
+    marks_used = marks_report(doc_path) if marks_fp else []
     if not as_json:
         parts = [f"языки {','.join(langs)}", f"страниц {n_sample}", f"DPI {dpi}"]
         if max_latency is not None:
@@ -696,6 +789,8 @@ def eval_run(
         for c in external:
             ui_out(f"[{AMBER}]! Страницы будут отправлены во внешний API: {c.base_url or 'api.openai.com'} ({c.id})[/]")
         ui_out(f"[{STONE}]План: {out_line}" + (f"  (из: {src_note})" if src_note else "") + "[/]")
+        for m in marks_used:
+            ui_out(f"[{STONE}]Разметка: {m['marks_file']} · {m['describe']}[/]")
 
     manifest_file = out / "manifest.json"
     source_meta_file = out / ".source_meta.json"
@@ -707,6 +802,8 @@ def eval_run(
         "max_side": max_side,
         "references": reference_fingerprint(doc_path),
     }
+    if marks_fp:  # без разметки ключ кэша прежний: старые прогоны не пересобираются
+        desired_meta["marks"] = marks_fp
     same_source = False
     if manifest_file.exists() and source_meta_file.exists():
         try:
@@ -800,6 +897,7 @@ def eval_run(
             "decision": decision,
             "settings": settings,
             "reference": reference_summary(out),
+            "marks": marks_used,
             "leaderboard": rows,
         })
         return

@@ -95,6 +95,24 @@ def open_local(path: Path, params: dict | None = None) -> None:
         raise OSError(f"Откройте вручную {path}")
 
 
+def open_url(url: str) -> None:
+    """Open a local http page in the default browser without printing into the terminal or the TUI."""
+    if sys.platform == "darwin":
+        if subprocess.run(["/usr/bin/open", url], capture_output=True).returncode:
+            raise OSError(f"Не удалось открыть браузер. Откройте адрес вручную: {url}")
+        return
+    if sys.platform == "win32":
+        import os
+        os.startfile(url)
+        return
+    import shutil
+    opener = shutil.which("xdg-open")
+    if opener:
+        subprocess.Popen([opener, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    elif not webbrowser.open(url):
+        raise OSError(f"Не удалось открыть браузер. Откройте адрес вручную: {url}")
+
+
 def comparison_report(root: Path) -> Path:
     """Old reports lack page links. Rebuild beside the cache without replacing the original."""
     import tempfile
