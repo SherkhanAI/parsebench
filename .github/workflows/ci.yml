@@ -62,5 +62,5 @@ jobs:
               d.text((60, 60 + i * 130), line, fill="black", font=f)
           img.save("smoke/page.png")
           PY
-          "$PB" eval run smoke/page.png -c ppocr5_cpu -o smoke/out --json > eval.json
+          "$PB" eval run smoke/page.png -o smoke/out --json > eval.json
           "$PY" -c "import json; d=json.load(open('eval.json', encoding='utf-8')); print(json.dumps(d, ensure_ascii=False)[:1500])"

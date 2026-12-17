@@ -14,7 +14,7 @@ from parsebench.schema import PageMeta, RunRecord
 @pytest.fixture
 def run(tmp_path):
     spec = BUILTIN_PRESETS["ppocr5_cpu"]
-    (tmp_path / "combos.json").write_text(json.dumps([spec.model_dump()]))
+    (tmp_path / "combos.json").write_text(json.dumps([spec.model_dump()]), encoding="utf-8")
     output = tmp_path / "runs" / spec.id
     output.mkdir(parents=True)
     pages = []
@@ -25,10 +25,10 @@ def run(tmp_path):
         pages.append(page.model_dump())
         rec = RunRecord(combo_id=spec.id, combo_hash=spec.cache_hash() + "-x4", page_id=str(i),
                         page_sha256=str(i), text=text, elapsed_s=1)
-        (output / f"{i}.json").write_text(rec.model_dump_json())
-    (tmp_path / "manifest.json").write_text(json.dumps(pages))
+        (output / f"{i}.json").write_text(rec.model_dump_json(), encoding="utf-8")
+    (tmp_path / "manifest.json").write_text(json.dumps(pages), encoding="utf-8")
     (tmp_path / "run.json").write_text(json.dumps({
-        "settings": {"max_latency_s": 0.5}, "decision": {"winner": None, "status": "no_feasible_candidate"}}))
+        "settings": {"max_latency_s": 0.5}, "decision": {"winner": None, "status": "no_feasible_candidate"}}), encoding="utf-8")
     return tmp_path
 
 
@@ -41,14 +41,14 @@ def test_progress_and_stale_records(run):
     assert snapshot.complete and snapshot.winner is None
     assert snapshot.worst("ppocr5_cpu") == 1
     f = run / "runs/ppocr5_cpu/0.json"
-    original = json.loads(f.read_text())
+    original = json.loads(f.read_text(encoding="utf-8"))
     for changed in ({"page_sha256": "old"}, {"combo_hash": "old"}, {"page_id": "1"}):
-        f.write_text(json.dumps(original | changed))
+        f.write_text(json.dumps(original | changed), encoding="utf-8")
         current = Snapshot.read(run)
         assert not current.complete and len(current.results) == 1 and current.winner is None
-    f.write_text(json.dumps(original | {"status": "error", "error": "ошибка"}))
+    f.write_text(json.dumps(original | {"status": "error", "error": "ошибка"}), encoding="utf-8")
     assert Snapshot.read(run).errors == 1
-    f.write_text(json.dumps(original))
+    f.write_text(json.dumps(original), encoding="utf-8")
     (run / "run.json").unlink()
     assert Snapshot.read(run).winner is None
 
@@ -250,7 +250,7 @@ def test_save_selected_page_and_keep_existing_file(run, monkeypatch):
     from parsebench.dialogs import ChoiceDialog
 
     existing = run / "итог.txt"
-    existing.write_text("старое содержимое")
+    existing.write_text("старое содержимое", encoding="utf-8")
     monkeypatch.setattr(tui.outputs, "mac_dialog", lambda kind, name: existing)
 
     async def check():
@@ -264,8 +264,8 @@ def test_save_selected_page_and_keep_existing_file(run, monkeypatch):
             await pilot.press("enter")
             await app.workers.wait_for_complete()
             assert "Сохранено" in app.notice and not app.message
-            assert (run / "итог-2.txt").read_text() == "Итого 25"
-            assert existing.read_text() == "старое содержимое"
+            assert (run / "итог-2.txt").read_text(encoding="utf-8") == "Итого 25"
+            assert existing.read_text(encoding="utf-8") == "старое содержимое"
     asyncio.run(check())
 
 
@@ -290,10 +290,10 @@ def test_report_respects_limits_and_preserves_import(run, monkeypatch):
 
     monkeypatch.chdir(run.parent)
     original = run / "report.html"
-    original.write_text("предыдущий отчёт")
+    original.write_text("предыдущий отчёт", encoding="utf-8")
     path = comparison_report(run)
-    html = path.read_text()
-    assert original.read_text() == "предыдущий отчёт" and path != original
+    html = path.read_text(encoding="utf-8")
+    assert original.read_text(encoding="utf-8") == "предыдущий отчёт" and path != original
     data = json.loads(html.split('<script id="report-data" type="application/json">')[1].split("</script>")[0])
     assert data["meta"]["winner_id"] is None
     assert data["leaderboard"][0]["violations"]
@@ -325,14 +325,14 @@ def test_all_pdf_pages_override_sample(tmp_path, monkeypatch):
 def two_models(run):
     """Second model is worse on page 0 and better on page 1."""
     spec = BUILTIN_PRESETS["qwen35_4b"]
-    combos = json.loads((run / "combos.json").read_text()) + [spec.model_dump()]
-    (run / "combos.json").write_text(json.dumps(combos))
+    combos = json.loads((run / "combos.json").read_text(encoding="utf-8")) + [spec.model_dump()]
+    (run / "combos.json").write_text(json.dumps(combos), encoding="utf-8")
     output = run / "runs" / spec.id
     output.mkdir(parents=True)
     for i, text in enumerate(["Итого 9", "Итого 1250"]):
         rec = RunRecord(combo_id=spec.id, combo_hash=spec.cache_hash() + "-x4", page_id=str(i),
                         page_sha256=str(i), text=text, elapsed_s=1)
-        (output / f"{i}.json").write_text(rec.model_dump_json())
+        (output / f"{i}.json").write_text(rec.model_dump_json(), encoding="utf-8")
     return run
 
 
@@ -380,7 +380,7 @@ def test_space_pins_page_and_saves_assembled_document(two_models, monkeypatch):
             assert "Сохранено" in app.notice, app.message
     asyncio.run(check())
     # Page 0 pinned to the weaker model, page 1 auto-picked by score.
-    assert target.read_text() == "Итого 9\n\nИтого 1250"
+    assert target.read_text(encoding="utf-8") == "Итого 9\n\nИтого 1250"
 
 
 def test_document_facts_drive_languages_and_plain_reasons(tmp_path):

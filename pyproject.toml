@@ -63,5 +63,8 @@ all = [
 [project.scripts]
 parsebench = "parsebench.cli:app"
 
+[tool.hatch.build.targets.sdist]
+exclude = ["research", "examples", ".github"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/parsebench"]

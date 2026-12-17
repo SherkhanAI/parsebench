@@ -833,6 +833,7 @@ class Arena(App):
             env = dict(os.environ)
             env["PYTHONPATH"] = os.pathsep.join(filter(None, (
                 str(Path(__file__).resolve().parents[1]), env.get("PYTHONPATH"))))
+            env["PYTHONIOENCODING"] = "utf-8"
             self.paint()
             self.process = await asyncio.create_subprocess_exec(
                 *args, env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,

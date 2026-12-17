@@ -144,7 +144,9 @@ class Pipeline:
             finally:
                 doc.close()
         else:
-            yield 1, Image.open(path).convert("RGB")
+            from PIL import ImageOps
+
+            yield 1, ImageOps.exif_transpose(Image.open(path)).convert("RGB")
 
 
 def main() -> None:
@@ -170,6 +172,8 @@ def main() -> None:
         a.out.write_text(md, encoding="utf-8")
         print(f"Saved {len(md)} chars to {a.out}", file=sys.stderr)
     else:
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8")
         print(md)
 
 

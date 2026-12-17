@@ -296,6 +296,7 @@ def render_doctor_table(hw: dict[str, Any]) -> None:
     tbl.add_row("Свободно на диске", f"[{disk_clr}]{hw['disk_free_gb']:.0f} GB[/]", "Место под локальные веса моделей")
 
     b = hw["backends"]
+    tbl.add_row("CPU OCR (ONNX)", _ok(b.get("onnx_cpu")), "PP-OCRv5 на процессоре, любая ОС" if b.get("onnx_cpu") else escape("uv pip install onnxruntime opencv-python-headless"))
     tbl.add_row("Apple MLX (mlx-vlm)", _ok(b.get("mlx")), "Локальные VLM на Apple Silicon" if b.get("mlx") else escape("uv pip install 'parsebench[mlx]'"))
     tbl.add_row("DLA (torch)", _ok(b.get("torch_dla")), "Разметка страниц PP-DocLayoutV4" if b.get("torch_dla") else escape("uv pip install 'parsebench[torch]'"))
     tbl.add_row("Выпрямление (OpenCV)", _ok(b.get("opencv_quad")), "Quad Homography для кривых фото" if b.get("opencv_quad") else escape("uv pip install 'parsebench[cv]'"))

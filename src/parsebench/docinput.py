@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import difflib
+import os
 import platform
 import re
 import shutil
@@ -39,10 +40,11 @@ def normalize_path(raw: str | Path) -> Path:
     if len(s) >= 2 and s[0] == s[-1] and s[0] in "'\"":
         s = s[1:-1]
     if s.startswith("file://"):
-        from urllib.parse import unquote
+        from urllib.parse import urlparse
+        from urllib.request import url2pathname
 
-        s = unquote(s[len("file://"):])
-    if not Path(s).expanduser().exists():
+        s = url2pathname(urlparse(s).path)  # на Windows file:///C:/x → C:\x
+    if os.name != "nt" and not Path(s).expanduser().exists():
         s = re.sub(r"\\(.)", r"\1", s)
     return Path(s).expanduser()
 

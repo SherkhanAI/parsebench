@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 import pypdfium2 as pdfium
-from PIL import Image
+from PIL import Image, ImageOps
 
 from parsebench.docinput import CONVERTIBLE_EXTS, convert_heic, find_reference, list_documents, page_slug
 from parsebench.metrics import extract_numbers
@@ -20,6 +20,12 @@ CYR_RE = re.compile(r"[А-Яа-яЁё]")
 LAT_RE = re.compile(r"[A-Za-z]")
 CJK_RE = re.compile(r"[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]")
 CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd]")
+
+
+def clean_reference_text(txt: str) -> str:
+    """Эталон от человека: только переводы строк, управляющие символы и пробелы, строки не выкидываем."""
+    txt = CTRL_RE.sub("", txt.replace("\r\n", "\n").replace("\r", "\n"))
+    return "\n".join(re.sub(r"[ \t]+", " ", ln).strip() for ln in txt.splitlines() if ln.strip())
 
 
 def clean_pdf_text(txt: str) -> tuple[str, int]:
@@ -154,7 +160,7 @@ def inspect_documents(
                 }))
             doc.close()
         else:
-            img = Image.open(f).convert("RGB")
+            img = ImageOps.exif_transpose(Image.open(f)).convert("RGB")
             dark = compute_dark_pixel_ratio(img)
             prelim = score_complexity(None, dark, {}) if dark >= BLANK_DARK else 0.0
             candidates.append((prelim, {
@@ -196,7 +202,7 @@ def inspect_documents(
             img = doc[pnum - 1].render(scale=dpi / 72.0).to_pil().convert("RGB")
             doc.close()
         else:
-            img = Image.open(f).convert("RGB")
+            img = ImageOps.exif_transpose(Image.open(f)).convert("RGB")
 
         if max(img.size) > max_side:
             img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
@@ -209,7 +215,7 @@ def inspect_documents(
         gt_source = "pdf-text" if gt else None
         scripts = item["scripts"]
         if item["ref"]:  # файл-эталон от человека важнее текстового слоя PDF
-            ref_text = clean_pdf_text(item["ref"].read_text(encoding="utf-8", errors="replace"))[0]
+            ref_text = clean_reference_text(item["ref"].read_text(encoding="utf-8", errors="replace"))
             if ref_text:
                 gt, gt_source, scripts = ref_text, "reference-file", detect_scripts(ref_text)
         c_score = score_complexity(gt, dark, scripts)

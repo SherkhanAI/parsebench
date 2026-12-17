@@ -429,7 +429,8 @@ def _try_tiny_llm_override(query: str, hw: HardwareProfile, base_intents: dict[s
 
     # Вариант A: OpenAI-compatible API (если есть ключ)
     api_key = os.environ.get("PARSEBENCH_API_KEY") or os.environ.get("OPENROUTER_API_KEY") or os.environ.get("OPENAI_API_KEY")
-    if api_key and hw.backends.get("openai_compat_api") and not llm_model:
+    # «только локально» в запросе: текст не уходит в облачный API, остаётся локальный mlx_lm
+    if api_key and hw.backends.get("openai_compat_api") and not llm_model and not base_intents.get("want_local_only"):
         try:
             import httpx
 

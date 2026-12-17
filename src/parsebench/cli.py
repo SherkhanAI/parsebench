@@ -13,6 +13,11 @@ from typing import Any
 
 import typer
 
+for _stream in (sys.stdout, sys.stderr):
+    # Windows отдаёт в трубу cp1252, LANG=C — ascii: кириллица в выводе и --json падала бы с UnicodeEncodeError
+    if _stream is not None and hasattr(_stream, "reconfigure") and (_stream.encoding or "").lower().replace("-", "") != "utf8":
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 from parsebench import __version__
 from parsebench.exporter import export_pipeline
 from parsebench.hardware import profile_hardware
@@ -87,7 +92,7 @@ _HELP_RU = {
     "Show completion for the current shell, to copy it or customize the installation.":
         "Показать скрипт автодополнения (чтобы настроить вручную).",
 }
-_orig_param_help = _ru._get_parameter_help
+_orig_param_help = getattr(_ru, "_get_parameter_help", None)
 
 
 def _param_help_ru(*, param: Any, ctx: Any, markup_mode: Any) -> Any:
@@ -97,7 +102,8 @@ def _param_help_ru(*, param: Any, ctx: Any, markup_mode: Any) -> Any:
     return _orig_param_help(param=param, ctx=ctx, markup_mode=markup_mode)
 
 
-_ru._get_parameter_help = _param_help_ru
+if _orig_param_help is not None:  # приватная функция Typer: если её уберут, остаётся английская справка
+    _ru._get_parameter_help = _param_help_ru
 
 _CTX = {"help_option_names": ["-h", "--help"]}
 
@@ -649,6 +655,13 @@ def eval_run(
     wf_f1 = (wf.recommended_constraints or {}).get("min_num_f1") if wf else None
     min_num_f1 = pick("min_num_f1", min_num_f1, cfg.min_num_f1 if cfg else None, wf_f1, None)
     combo_names = [x.strip() for x in combos.split(",") if x.strip()] if combos else (wf.combos if wf else (None if config else ["auto"]))
+    if combo_names == ["auto"]:
+        # Без -c берём то, что подбор считает рабочим на этом компьютере, а не фиксированный MLX-набор.
+        from parsebench.recommender import Intents
+
+        auto_plan = recommend_configuration(profile_hardware(), use_model=False,
+                                            explicit=Intents(where="local", languages=langs, max_latency_s=max_latency))
+        combo_names = [c.combo_id for c in auto_plan.selected] or ["ppocr5_cpu"]
     try:
         specs = resolve_combos(combo_names, config_path=config)
     except (ValueError, KeyError) as e:
@@ -735,11 +748,14 @@ def eval_run(
             pkg_parent = str(Path(__file__).resolve().parents[1])
             env = dict(os.environ)
             env["PYTHONPATH"] = pkg_parent + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+            env["PYTHONIOENCODING"] = "utf-8"
             proc = subprocess.Popen(
                 [sys.executable, "-m", "parsebench.backends.worker", str(job_file)],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 bufsize=1,
                 env=env,
             )
