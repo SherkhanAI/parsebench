@@ -1,0 +1,614 @@
+{
+  "snapshot": "2026-12-17",
+  "omnidocbench_note": "Official README log says v1.7 (2026-04-30); its end-to-end table is captioned v1.6_full. v1.5 numbers are not comparable with v1.6/v1.7.",
+  "status_legend": {
+    "verified: official leaderboard": "number seen on the benchmark maintainer's leaderboard at source_url",
+    "verified: vendor card": "number seen in the model owner's card (self-reported)",
+    "verified as third-party local eval": "number seen in another vendor's report (Baidu PaddleOCR-VL-1.8 card image)",
+    "estimate": "computed by us, unverified"
+  },
+  "price_assumption": "1.5k input + 1.5k output tokens per page, reasoning off; OpenRouter list prices fetched 2026-12-17",
+  "candidates": [
+    {
+      "rank": 0,
+      "id": "paddleocr_vl_18",
+      "name": "PaddleOCR-VL-1.8 (baseline, already in presets)",
+      "hf_repo": "PaddlePaddle/PaddleOCR-VL-1.8",
+      "mlx_repo": "mlx-community/PaddleOCR-VL-1.8-8bit",
+      "mlx_quant": "8-bit, 1.10 GB",
+      "params_b": 0.96,
+      "license": "Apache-2.0",
+      "base_license": "Apache-2.0",
+      "est_ram_gb": 2.0,
+      "est_ram_gb_by_quant": {
+        "8bit": 2.0
+      },
+      "ram_note": "MODEL_META value",
+      "omnidocbench": {
+        "version": "v1.6_full table (log says v1.7)",
+        "overall": 97.43,
+        "text_edit": 0.0259,
+        "table_teds": 96.63,
+        "read_order_edit": 0.1129,
+        "source_url": "https://github.com/opendatalab/OmniDocBench#end-to-end-evaluation",
+        "status": "verified: official leaderboard"
+      },
+      "cyrillic_evidence": "MDPBench official RU 89.9 (verified, https://huggingface.co/spaces/Delores-Lin/MDPBench-leaderboard). parsebench bench_v2: 79.9-80.8 total vs Qwen3.5-4B 86.5 (research/bench/RESULTS_v2.md). CMLOCRBench 'Kazakh' = Chinese-minority Kazakh, likely Arabic script (inference), not evidence for Cyrillic kk.",
+      "run_via": "mlx_vlm (existing presets paddle_quad/bbox/whole)",
+      "price_note": "local",
+      "verdict": "baseline"
+    },
+    {
+      "rank": 1,
+      "id": "chandra_ocr2",
+      "name": "Chandra OCR 2 (Datalab)",
+      "hf_repo": "datalab-to/chandra-ocr-2",
+      "arch": "qwen3_5 (same as qwen35_4b)",
+      "mlx_repo": "mlx-community/chandra-ocr-2-oQ8",
+      "mlx_quant": "8-bit affine g64, 5.14 GB",
+      "mlx_alt": [
+        {
+          "repo": "1qh/chandra-ocr-2-4bit-mlx",
+          "quant": "4-bit affine g64",
+          "weights_gb": 3.03
+        }
+      ],
+      "params_b": 5.3,
+      "license": "Modified OpenRAIL-M: free for research/personal and orgs under $2M revenue AND funding; no use competing with Datalab API; else commercial licence",
+      "base_license": "unverified (qwen3_5 architecture; base model not named in card)",
+      "est_ram_gb": 6.5,
+      "est_ram_gb_by_quant": {
+        "4bit": 4.5,
+        "8bit": 6.5
+      },
+      "ram_note": "estimate = weights + ~1.3 GB (bench_v2 overhead of qwen35_4b)",
+      "omnidocbench": {
+        "version": null,
+        "overall": null,
+        "text_edit": null,
+        "table_teds": null,
+        "read_order_edit": null,
+        "source_url": null,
+        "status": "not reported"
+      },
+      "other_benchmarks": {
+        "olmOCR-bench": {
+          "value": 85.8,
+          "source_url": "https://huggingface.co/datalab-to/chandra-ocr-2",
+          "status": "verified: vendor card (self-reported)"
+        }
+      },
+      "cyrillic_evidence": "Only open model with a published Kazakh score: Datalab 90-language bench kk 80.5% (Gemini 2.5 Flash 77.2%), ru 85.5%, uk 91.0%, ky 81.2% (verified at https://github.com/datalab-to/chandra/blob/master/FULL_BENCHMARKS.md, self-reported). MDPBench official RU 74.0, overall 79.7 (verified, https://huggingface.co/spaces/Delores-Lin/MDPBench-leaderboard).",
+      "run_via": "mlx_vlm on 24 GB M5 (drop-in, same arch as qwen35_4b); est. 40-60 s/page at 8-bit (unverified)",
+      "price_note": "local; hosted alternative Datalab Convert API $1.33 (fast) / $4 (balanced) / $10 (accurate) per 1k pages (verified https://www.datalab.to/pricing)",
+      "verdict": "add next"
+    },
+    {
+      "rank": 2,
+      "id": "ovisocr3",
+      "name": "OvisOCR3 (AIDC/ATH-MaaS)",
+      "hf_repo": "ATH-MaaS/OvisOCR3",
+      "arch": "qwen3_5, fine-tune of Qwen/Qwen3.5-0.8B",
+      "mlx_repo": "fwgpiyawudk/OvisOCR3-mlx-8bit",
+      "mlx_quant": "8-bit affine g64, 1.01 GB (third-party; or self-convert with mlx_vlm.convert)",
+      "mlx_alt": [
+        {
+          "repo": "arlenecc/OvisOCR3-0.8B-MLX-4bit",
+          "quant": "4-bit",
+          "weights_gb": 0.65
+        }
+      ],
+      "params_b": 0.85,
+      "license": "Apache-2.0",
+      "base_license": "Apache-2.0 (Qwen3.5-0.8B)",
+      "est_ram_gb": 2.3,
+      "est_ram_gb_by_quant": {
+        "4bit": 2.0,
+        "8bit": 2.3
+      },
+      "ram_note": "estimate",
+      "omnidocbench": {
+        "version": "v1.6_full table (log says v1.7)",
+        "overall": 96.69,
+        "text_edit": 0.0258,
+        "table_teds": 94.99,
+        "read_order_edit": 0.1133,
+        "source_url": "https://github.com/opendatalab/OmniDocBench#end-to-end-evaluation",
+        "status": "verified: official leaderboard"
+      },
+      "cyrillic_evidence": "MDPBench official RU 88.3, overall 88.8, non-Latin 87.9 (verified, https://huggingface.co/spaces/Delores-Lin/MDPBench-leaderboard) - 3rd on RU after Wasabi-30B and PaddleOCR-VL-1.8. Kazakh: no evidence.",
+      "run_via": "mlx_vlm on 24 GB M5 (drop-in); est. 8-15 s/page (unverified)",
+      "price_note": "local",
+      "verdict": "add next"
+    },
+    {
+      "rank": 3,
+      "id": "qwen35_9b",
+      "name": "Qwen3.5-9B (general VLM)",
+      "hf_repo": "Qwen/Qwen3.5-9B",
+      "arch": "qwen3_5",
+      "mlx_repo": "mlx-community/Qwen3.5-9B-MLX-4bit",
+      "mlx_quant": "4-bit affine g64, 5.95 GB",
+      "mlx_alt": [
+        {
+          "repo": "mlx-community/Qwen3.5-9B-MLX-8bit",
+          "quant": "8-bit",
+          "weights_gb": 10.43
+        }
+      ],
+      "params_b": 9.65,
+      "license": "Apache-2.0",
+      "base_license": "Apache-2.0 (Qwen3.5-9B-Base)",
+      "est_ram_gb": 7.3,
+      "est_ram_gb_by_quant": {
+        "4bit": 7.3,
+        "8bit": 11.8
+      },
+      "ram_note": "estimate",
+      "omnidocbench": {
+        "version": "v1.5",
+        "overall": 87.7,
+        "text_edit": null,
+        "table_teds": null,
+        "read_order_edit": null,
+        "source_url": "https://huggingface.co/Qwen/Qwen3.5-9B",
+        "status": "verified: vendor card (self-reported); Qwen3.5-4B 86.2 in same table"
+      },
+      "other_benchmarks": {
+        "CC-OCR": {
+          "value": 79.3,
+          "4B": 76.7
+        },
+        "OCRBench": {
+          "value": 89.2,
+          "4B": 85.0
+        },
+        "source_url": "https://huggingface.co/Qwen/Qwen3.5-9B",
+        "status": "verified: vendor card"
+      },
+      "cyrillic_evidence": "MDPBench official RU 54.7, overall 65.7 (verified, https://huggingface.co/spaces/Delores-Lin/MDPBench-leaderboard) - weak on structured parsing; but the 4B sibling is the best model on our RU/KK bench_v2 (86.5, kk letters 91.8). 201 languages claimed (card).",
+      "run_via": "mlx_vlm on 24 GB M5; est. 50-70 s/page at 4-bit, ~2x at 8-bit (unverified)",
+      "price_note": "local; hosted qwen/qwen3.5-9b on OpenRouter $0.074/$0.108 per M -> ~$0.27 per 1k pages (1.5k input + 1.5k output tokens per page, reasoning off; OpenRouter list prices fetched 2026-12-17)",
+      "verdict": "add next"
+    },
+    {
+      "rank": 4,
+      "id": "qwen38_27b",
+      "name": "Qwen3.8-27B (general VLM, larger)",
+      "hf_repo": "Qwen/Qwen3.8-27B",
+      "arch": "qwen3_5",
+      "mlx_repo": "mlx-community/Qwen3.8-27B-4bit",
+      "mlx_quant": "4-bit, 16.05 GB (too tight for 24 GB; hosted preferred)",
+      "params_b": 27.78,
+      "license": "Apache-2.0",
+      "base_license": "Apache-2.0",
+      "est_ram_gb": 17.5,
+      "est_ram_gb_by_quant": {
+        "4bit": 17.5,
+        "8bit": 31.0
+      },
+      "ram_note": "estimate; above the default Metal working set of a 24 GB Mac (approx.)",
+      "omnidocbench": {
+        "version": "v1.5",
+        "overall": 91.1,
+        "text_edit": null,
+        "table_teds": null,
+        "read_order_edit": null,
+        "source_url": "https://huggingface.co/Qwen/Qwen3.8-27B",
+        "status": "verified: vendor card (self-reported); Qwen3.6-27B 89.4, Qwen3.7-Plus 91.4 in same table"
+      },
+      "cyrillic_evidence": "No direct RU number. Family evidence: Qwen3.8-Flash-Next MDPBench official RU 77.6, Qwen3.5-397B-A17B RU 80.2 (verified, https://huggingface.co/spaces/Delores-Lin/MDPBench-leaderboard).",
+      "run_via": "openai_compat via OpenRouter (qwen/qwen3.8-27b); HF Inference providers live: cerebras, cloudflare, coreweave, deepinfra, nebius, parasail, primeintellect, reka",
+      "price_note": "OpenRouter $0.035 in / $1.50 out per M -> ~$2.30 per 1k pages (1.5k input + 1.5k output tokens per page, reasoning off; OpenRouter list prices fetched 2026-12-17); reasoning must be disabled",
+      "verdict": "add next (hosted)"
+    },
+    {
+      "rank": 5,
+      "id": "pepperocr_vl",
+      "name": "PepperOCR-VL (Sionic AI)",
+      "hf_repo": "sionic-ai/PepperOCR-VL",
+      "arch": "qwen3_5, fine-tune of Qwen/Qwen3.5-4B (same base as our qwen35_4b)",
+      "mlx_repo": null,
+      "mlx_quant": "none on Hub; self-convert: python -m mlx_vlm.convert --hf-path sionic-ai/PepperOCR-VL -q --q-bits 8",
+      "params_b": 4.54,
+      "license": "AGPL-3.0",
+      "base_license": "Apache-2.0 (Qwen3.5-4B)",
+      "est_ram_gb": 6.2,
+      "est_ram_gb_by_quant": {
+        "4bit": 4.4,
+        "8bit": 6.2
+      },
+      "ram_note": "estimate",
+      "omnidocbench": {
+        "version": null,
+        "overall": null,
+        "text_edit": null,
+        "table_teds": null,
+        "read_order_edit": null,
+        "source_url": null,
+        "status": "not reported"
+      },
+      "cyrillic_evidence": "MDPBench official RU 83.8, overall 82.3 (verified, https://huggingface.co/spaces/Delores-Lin/MDPBench-leaderboard) vs 54.7 for Qwen3.5-9B base family; ru listed in card languages. Kazakh: not listed.",
+      "run_via": "mlx_vlm after local conversion",
+      "price_note": "local",
+      "verdict": "optional (AGPL)"
+    },
+    {
+      "rank": 6,
+      "id": "uzhi_ocr_luma_31",
+      "name": "Uzhi-OCR-Luma-3.1 (KingdomAI)",
+      "hf_repo": "Uzhi-AI/Uzhi-OCR-Luma-3.1",
+      "arch": "qwen3_5, built on OvisOCR3",
+      "mlx_repo": null,
+      "mlx_quant": "none on Hub (GGUF: mradermacher/Uzhi-OCR-Luma-3.1-GGUF); self-convert",
+      "params_b": 0.85,
+      "license": "Apache-2.0",
+      "base_license": "Apache-2.0 (OvisOCR3)",
+      "est_ram_gb": 2.3,
+      "est_ram_gb_by_quant": {
+        "8bit": 2.3
+      },
+      "ram_note": "estimate",
+      "omnidocbench": {
+        "version": "v1.6_full table (log says v1.7)",
+        "overall": 97.52,
+        "text_edit": 0.0231,
+        "table_teds": 96.07,
+        "read_order_edit": 0.1074,
+        "source_url": "https://github.com/opendatalab/OmniDocBench#end-to-end-evaluation",
+        "status": "verified: official leaderboard (#1, added 2026-12-17)"
+      },
+      "cyrillic_evidence": "None; card languages en, zh. #1 score uses its own '1.5-stage' pipeline, not a single pass.",
+      "run_via": "mlx_vlm single pass after conversion (re-use ovisocr3 preset, swap model_id)",
+      "price_note": "local",
+      "verdict": "cheap extra A/B"
+    },
+    {
+      "rank": 7,
+      "id": "monkeyocrv2_b_parsing",
+      "name": "MonkeyOCRv2-B-Parsing",
+      "hf_repo": "zenosai/MonkeyOCRv2-B-Parsing",
+      "arch": "monkeyocrv2 (custom, trust_remote_code)",
+      "mlx_repo": null,
+      "mlx_quant": "none",
+      "params_b": 0.88,
+      "license": "Apache-2.0",
+      "base_license": "Apache-2.0",
+      "est_ram_gb": null,
+      "ram_note": "no MLX path",
+      "omnidocbench": {
+        "version": "v1.6_full table (log says v1.7)",
+        "overall": 91.8,
+        "text_edit": 0.0636,
+        "table_teds": 88.26,
+        "read_order_edit": 0.1337,
+        "source_url": "https://github.com/opendatalab/OmniDocBench#end-to-end-evaluation",
+        "status": "verified: official leaderboard (row 'MonkeyOCR V2', variant not stated)"
+      },
+      "cyrillic_evidence": "MDPBench official RU 80.1, overall 83.3 (verified, https://huggingface.co/spaces/Delores-Lin/MDPBench-leaderboard); RU among its 17 training languages.",
+      "run_via": "openai_compat against self-hosted vLLM on a GPU box",
+      "price_note": "self-hosted GPU",
+      "verdict": "later (needs GPU)"
+    },
+    {
+      "rank": 8,
+      "id": "dots_mocr",
+      "name": "dots.mocr (rednote)",
+      "hf_repo": "dots-studio/dots.mocr",
+      "arch": "dots_ocr",
+      "mlx_repo": "mlx-community/dots.mocr-8bit",
+      "mlx_quant": "8-bit, 4.41 GB",
+      "mlx_alt": [
+        {
+          "repo": "mlx-community/dots.mocr-4bit",
+          "quant": "4-bit",
+          "weights_gb": 3.52
+        }
+      ],
+      "params_b": 3.04,
+      "license": "MIT",
+      "base_license": "MIT",
+      "est_ram_gb": 5.7,
+      "est_ram_gb_by_quant": {
+        "4bit": 4.8,
+        "8bit": 5.7
+      },
+      "ram_note": "estimate",
+      "omnidocbench": {
+        "version": "v1.5",
+        "overall": null,
+        "text_edit": null,
+        "table_teds": null,
+        "read_order_edit": null,
+        "source_url": "https://huggingface.co/dots-studio/dots.mocr",
+        "status": "card reports v1.5 text/read-order only; not on v1.6 leaderboard"
+      },
+      "cyrillic_evidence": "MDPBench official RU 71.2, overall 80.5 (verified, https://huggingface.co/spaces/Delores-Lin/MDPBench-leaderboard); Russian showcase in card.",
+      "run_via": "mlx_vlm (mlx-community conversion)",
+      "price_note": "local",
+      "verdict": "skip for now"
+    },
+    {
+      "rank": 9,
+      "id": "qianfan_ocr",
+      "name": "Qianfan-OCR (Baidu)",
+      "hf_repo": "baidu/Qianfan-OCR",
+      "arch": "qianfan_ocr (custom; MLX support unverified)",
+      "mlx_repo": "jason1966/Qianfan-OCR-MLX-4bit",
+      "mlx_quant": "4-bit, 3.10 GB (third-party)",
+      "params_b": 4.74,
+      "license": "Apache-2.0",
+      "base_license": "Apache-2.0",
+      "est_ram_gb": 4.4,
+      "est_ram_gb_by_quant": {
+        "4bit": 4.4
+      },
+      "ram_note": "estimate",
+      "omnidocbench": {
+        "version": "v1.6_full table (log says v1.7)",
+        "overall": 93.9,
+        "text_edit": 0.04,
+        "table_teds": 90.53,
+        "read_order_edit": 0.13,
+        "source_url": "https://github.com/opendatalab/OmniDocBench#end-to-end-evaluation",
+        "status": "verified: official leaderboard"
+      },
+      "cyrillic_evidence": "Card claims 192 languages incl. Cyrillic; CC-OCR multilan 76.7 (vendor card, https://huggingface.co/baidu/Qianfan-OCR). No RU-specific number.",
+      "run_via": "mlx_vlm only if the conversion loads; else vLLM + openai_compat",
+      "price_note": "local",
+      "verdict": "skip for now"
+    },
+    {
+      "rank": 10,
+      "id": "gemma4_26b_a4b",
+      "name": "Gemma-4-26B-A4B-it",
+      "hf_repo": "google/gemma-4-26B-A4B-it",
+      "arch": "gemma4 MoE (4B active)",
+      "mlx_repo": "lmstudio-community/gemma-4-26B-A4B-it-QAT-MLX-4bit",
+      "mlx_quant": "QAT 4-bit, 15.61 GB",
+      "params_b": 25.81,
+      "license": "Apache-2.0 (per card)",
+      "base_license": "Apache-2.0",
+      "est_ram_gb": 17.0,
+      "est_ram_gb_by_quant": {
+        "4bit": 17.0,
+        "8bit": 29.3
+      },
+      "ram_note": "estimate; borderline on 24 GB",
+      "omnidocbench": {
+        "version": "v1.5",
+        "overall": null,
+        "text_edit": 0.149,
+        "table_teds": null,
+        "read_order_edit": null,
+        "source_url": "https://huggingface.co/google/gemma-4-26B-A4B-it",
+        "status": "verified: vendor card gives only avg edit distance 0.149 (31B: 0.131, 12B: 0.164); Qwen3.6 card lists 74.4 overall (competitor-reported)"
+      },
+      "cyrillic_evidence": "140+ pretraining languages (card); no RU/KK OCR number.",
+      "run_via": "mlx_vlm borderline, or OpenRouter google/gemma-4-26b-a4b-it ($0.09/$0.27 per M -> ~$0.54 per 1k pages)",
+      "price_note": "see run_via",
+      "verdict": "skip (weak OCR evidence)"
+    },
+    {
+      "rank": 11,
+      "id": "wasabi_30b",
+      "name": "Wasabi-30B (Sionic AI)",
+      "hf_repo": "sionic-ai/Wasabi-30B",
+      "arch": "muse_glimmer (needs a vLLM source build)",
+      "mlx_repo": null,
+      "params_b": 29.78,
+      "license": "AGPL-3.0",
+      "base_license": "unverified (meta-models/Muse-Glimmer-30B)",
+      "est_ram_gb": null,
+      "ram_note": "no MLX support",
+      "omnidocbench": {
+        "version": null,
+        "overall": null,
+        "text_edit": null,
+        "table_teds": null,
+        "read_order_edit": null,
+        "source_url": null,
+        "status": "not reported"
+      },
+      "cyrillic_evidence": "MDPBench official RU 92.3 (#1 on RU), overall 89.1 (verified, https://huggingface.co/spaces/Delores-Lin/MDPBench-leaderboard).",
+      "run_via": "GPU + patched vLLM only",
+      "price_note": "self-hosted GPU",
+      "verdict": "watch"
+    },
+    {
+      "rank": 12,
+      "id": "youtu_parsing_omni",
+      "name": "Youtu-Parsing-Omni (Tencent)",
+      "hf_repo": "tencent/Youtu-Parsing-Omni",
+      "arch": "youtu_vita (custom)",
+      "mlx_repo": "cguldogan/Youtu-Parsing-Omni-mlx-8bit",
+      "mlx_quant": "8-bit, 6.12 GB (third-party; 4-bit 3.69 GB)",
+      "params_b": 5.33,
+      "license": "Tencent Youtu-Parsing licence (not for use in the EU)",
+      "base_license": "same",
+      "est_ram_gb": 7.4,
+      "ram_note": "estimate",
+      "omnidocbench": {
+        "version": "v1.6_full table (log says v1.7)",
+        "overall": 97.11,
+        "text_edit": 0.026,
+        "table_teds": 97.13,
+        "read_order_edit": 0.11,
+        "source_url": "https://github.com/opendatalab/OmniDocBench#end-to-end-evaluation",
+        "status": "verified: official leaderboard (best Table TEDS)"
+      },
+      "cyrillic_evidence": "None.",
+      "run_via": "mlx_vlm support unverified",
+      "price_note": "local",
+      "verdict": "skip (licence, no Cyrillic evidence)"
+    },
+    {
+      "rank": null,
+      "id": "gemini_3_flash",
+      "name": "Gemini 3 Flash (hosted)",
+      "hf_repo": null,
+      "mlx_repo": null,
+      "params_b": null,
+      "license": "proprietary API",
+      "base_license": null,
+      "est_ram_gb": null,
+      "omnidocbench": {
+        "version": "v1.6_full table (log says v1.7)",
+        "overall": 92.62,
+        "text_edit": 0.066,
+        "table_teds": 89.29,
+        "read_order_edit": 0.172,
+        "source_url": "https://github.com/opendatalab/OmniDocBench#end-to-end-evaluation",
+        "status": "verified: official leaderboard"
+      },
+      "cyrillic_evidence": "No RU number for Flash; Gemini 3 Pro MDPBench official RU 84.9. Gemini 2.5 Flash kk 77.2% in Datalab bench (self-reported by Datalab).",
+      "run_via": "openai_compat: OpenRouter google/gemini-3-flash-preview",
+      "price_note": "$0.50/$3.00 per M (batch $0.25/$1.50) -> ~$5.25 per 1k pages, ~$2.63 batch (1.5k input + 1.5k output tokens per page, reasoning off; OpenRouter list prices fetched 2026-12-17)",
+      "verdict": "cheap reference"
+    },
+    {
+      "rank": null,
+      "id": "gemini_31_pro",
+      "name": "Gemini 3.1 Pro (hosted)",
+      "hf_repo": null,
+      "mlx_repo": null,
+      "params_b": null,
+      "license": "proprietary API",
+      "base_license": null,
+      "est_ram_gb": null,
+      "omnidocbench": {
+        "version": "v1.6_full table (log says v1.7)",
+        "overall": 92.91,
+        "text_edit": 0.064,
+        "table_teds": 89.15,
+        "read_order_edit": 0.165,
+        "source_url": "https://github.com/opendatalab/OmniDocBench#end-to-end-evaluation",
+        "status": "verified for Gemini 3 Pro (official leaderboard); 3.1 Pro itself unverified"
+      },
+      "cyrillic_evidence": "Gemini-3-pro-preview MDPBench official RU 84.9 (best general VLM on RU), overall 86.4 (verified, https://huggingface.co/spaces/Delores-Lin/MDPBench-leaderboard).",
+      "run_via": "openai_compat: OpenRouter google/gemini-3.1-pro-preview",
+      "price_note": "$2/$12 per M (batch $1/$6) -> ~$21 per 1k pages, ~$10.5 batch, plus thinking tokens (1.5k input + 1.5k output tokens per page, reasoning off; OpenRouter list prices fetched 2026-12-17)",
+      "verdict": "golden-reference teacher"
+    },
+    {
+      "rank": null,
+      "id": "qwen38_max_0902",
+      "name": "Qwen3.8-Max-0902 (hosted)",
+      "hf_repo": null,
+      "mlx_repo": null,
+      "params_b": 2400,
+      "license": "proprietary API",
+      "base_license": null,
+      "est_ram_gb": null,
+      "omnidocbench": {
+        "version": "v1.6_full (local eval by Baidu)",
+        "overall": 94.82,
+        "text_edit": 0.0394,
+        "table_teds": 92.71,
+        "read_order_edit": 0.1353,
+        "source_url": "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8",
+        "status": "verified as third-party local eval (PaddleOCR-VL-1.8 card image), not official leaderboard"
+      },
+      "cyrillic_evidence": "MDPBench 85.43, non-Latin 81.93 (Baidu local eval, https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8); no RU split.",
+      "run_via": "openai_compat: OpenRouter qwen/qwen3.8-max-0902",
+      "price_note": "$2/$6 per M (batch $1.15/$3.45) -> ~$12 per 1k pages, ~$6.9 batch (1.5k input + 1.5k output tokens per page, reasoning off; OpenRouter list prices fetched 2026-12-17)",
+      "verdict": "second voter"
+    },
+    {
+      "rank": null,
+      "id": "qwen35_397b_a17b",
+      "name": "Qwen3.5-397B-A17B (hosted, open weights)",
+      "hf_repo": "Qwen/Qwen3.5-397B-A17B",
+      "mlx_repo": null,
+      "params_b": 397,
+      "license": "Apache-2.0",
+      "base_license": "Apache-2.0",
+      "est_ram_gb": null,
+      "omnidocbench": {
+        "version": null,
+        "overall": null,
+        "text_edit": null,
+        "table_teds": null,
+        "read_order_edit": null,
+        "source_url": null,
+        "status": "not reported"
+      },
+      "cyrillic_evidence": "MDPBench official RU 80.2, overall 83.6 (verified, https://huggingface.co/spaces/Delores-Lin/MDPBench-leaderboard).",
+      "run_via": "openai_compat: OpenRouter qwen/qwen3.5-397b-a17b",
+      "price_note": "$0.45/$3.00 per M -> ~$5.2 per 1k pages (1.5k input + 1.5k output tokens per page, reasoning off; OpenRouter list prices fetched 2026-12-17)",
+      "verdict": "cheap reference"
+    },
+    {
+      "rank": null,
+      "id": "gemini_4_argon",
+      "name": "Gemini 4 Argon (hosted)",
+      "hf_repo": null,
+      "mlx_repo": null,
+      "params_b": null,
+      "license": "proprietary API",
+      "base_license": null,
+      "est_ram_gb": null,
+      "omnidocbench": {
+        "version": "v1.6_full (local eval by Baidu)",
+        "overall": 94.49,
+        "text_edit": 0.0421,
+        "table_teds": 91.6,
+        "read_order_edit": 0.1507,
+        "source_url": "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8",
+        "status": "verified as third-party local eval, not official leaderboard"
+      },
+      "cyrillic_evidence": "MDPBench 85.64, non-Latin 88.62 (best non-Latin among general models in Baidu's run, https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8).",
+      "run_via": "openai_compat: OpenRouter google/gemini-4-argon",
+      "price_note": "$4/$20 per M -> ~$36 per 1k pages plus thinking (1.5k input + 1.5k output tokens per page, reasoning off; OpenRouter list prices fetched 2026-12-17)",
+      "verdict": "escalation for disputed pages"
+    },
+    {
+      "rank": null,
+      "id": "mistral_ocr_4",
+      "name": "Mistral OCR 4 / 4.1 (hosted)",
+      "hf_repo": null,
+      "mlx_repo": null,
+      "params_b": null,
+      "license": "proprietary API",
+      "base_license": null,
+      "est_ram_gb": null,
+      "omnidocbench": {
+        "version": "v1.6_full table (log says v1.7)",
+        "overall": 85.66,
+        "text_edit": 0.097,
+        "table_teds": 76.78,
+        "read_order_edit": 0.171,
+        "source_url": "https://github.com/opendatalab/OmniDocBench#end-to-end-evaluation",
+        "status": "verified for 'Mistral OCR' 2503 only (official leaderboard); OCR 4 not listed"
+      },
+      "cyrillic_evidence": "MDPBench official RU 70.6 for Mistral-OCR-4.0 (verified, https://huggingface.co/spaces/Delores-Lin/MDPBench-leaderboard).",
+      "run_via": "own OCR API, not OpenAI chat-compatible",
+      "price_note": "$4 per 1k pages, $2 batch (verified https://mistral.ai/pricing/api/)",
+      "verdict": "avoid (weak RU)"
+    },
+    {
+      "rank": null,
+      "id": "glm_53_flash",
+      "name": "GLM-5.3-Flash (hosted, open weights)",
+      "hf_repo": "zai-org/GLM-5.3-Flash",
+      "mlx_repo": null,
+      "params_b": 321.3,
+      "license": "MIT",
+      "base_license": "MIT",
+      "est_ram_gb": null,
+      "omnidocbench": {
+        "version": "v1.6_full (local eval by Baidu)",
+        "overall": 93.53,
+        "text_edit": 0.0483,
+        "table_teds": 90.38,
+        "read_order_edit": 0.1461,
+        "source_url": "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8",
+        "status": "verified as third-party local eval"
+      },
+      "cyrillic_evidence": "MDPBench 36.50, non-Latin 18.11 in Baidu's run: collapses on non-Latin scripts.",
+      "run_via": "openai_compat: OpenRouter z-ai/glm-5.3-flash",
+      "price_note": "$0.074/$0.24 per M -> ~$0.47 per 1k pages",
+      "verdict": "avoid for Cyrillic"
+    }
+  ]
+}
