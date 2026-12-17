@@ -1,0 +1,66 @@
+name: ci
+
+on:
+  push:
+    branches: [main, feat/t1-intent-model]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} · py${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        python: ["3.11", "3.13"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Unit and TUI tests
+        env:
+          PYTHONPATH: src
+        run: uv run --extra tui --with pytest python -m pytest -q tests/
+
+      - name: Build wheel
+        run: uv build
+
+      - name: Install the wheel like a user
+        run: |
+          uv venv user-env --python ${{ matrix.python }}
+          if [ -d user-env/Scripts ]; then BIN=user-env/Scripts; else BIN=user-env/bin; fi
+          VIRTUAL_ENV=user-env uv pip install dist/*.whl
+          echo "PB=$PWD/$BIN/parsebench" >> "$GITHUB_ENV"
+          echo "PY=$PWD/$BIN/python" >> "$GITHUB_ENV"
+
+      - name: CLI smoke (no UTF-8 forcing, like a fresh terminal)
+        run: |
+          "$PB" --version
+          "$PB" --help
+          "$PB" doctor
+          "$PB" doctor --json > doctor.json
+          "$PB" recommend "сканы договоров на русском и казахском, локально"
+          "$PB" recommend "сканы договоров на русском и казахском, локально" --json > rec.json
+          "$PY" -c "import json; json.load(open('doctor.json', encoding='utf-8')); json.load(open('rec.json', encoding='utf-8')); print('json ok')"
+
+      - name: CPU OCR end to end
+        run: |
+          mkdir -p smoke
+          "$PY" - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          img = Image.new("RGB", (1400, 500), "white")
+          d = ImageDraw.Draw(img)
+          f = ImageFont.load_default(size=56)
+          for i, line in enumerate(["INVOICE No 2025-148", "Total amount: 1250.00 KZT", "Date: 17.12.2026"]):
+              d.text((60, 60 + i * 130), line, fill="black", font=f)
+          img.save("smoke/page.png")
+          PY
+          "$PB" eval run smoke/page.png -c ppocr5_cpu -o smoke/out --json > eval.json
+          "$PY" -c "import json; d=json.load(open('eval.json', encoding='utf-8')); print(json.dumps(d, ensure_ascii=False)[:1500])"
