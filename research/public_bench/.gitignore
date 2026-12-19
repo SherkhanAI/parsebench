@@ -1,0 +1,5 @@
+# Рецепт (build.py, README.md, manifest.jsonl) — в git; страницы и скачанное — нет.
+pages/
+raw/
+runs/
+*.log

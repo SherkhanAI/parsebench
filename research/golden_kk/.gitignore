@@ -6,3 +6,5 @@ review/
 *.log
 inspect.err
 inspect.json
+
+review_sample/
