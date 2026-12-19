@@ -5,8 +5,6 @@
 </p>
 
 <p align="center">
-  <a href="https://pypi.org/project/parsebench/"><img src="https://img.shields.io/pypi/v/parsebench" alt="Версия на PyPI"></a>
-  <a href="https://pypi.org/project/parsebench/"><img src="https://img.shields.io/pypi/pyversions/parsebench" alt="Версии Python"></a>
   <a href="https://github.com/SherkhanAI/parsebench/actions/workflows/ci.yml"><img src="https://github.com/SherkhanAI/parsebench/actions/workflows/ci.yml/badge.svg" alt="Статус CI"></a>
   <a href="https://github.com/SherkhanAI/parsebench/blob/main/LICENSE"><img src="https://img.shields.io/github/license/SherkhanAI/parsebench" alt="Лицензия Apache-2.0"></a>
 </p>
@@ -25,7 +23,7 @@
 ## Что делает parsebench
 
 - **Смотрит на документ и компьютер.** Определяет число страниц, текстовый слой PDF и алфавиты в файле, а также проверяет процессор, RAM, GPU, свободное место на диске и установленные движки.
-- **Предлагает 2–3 модели и объясняет выбор.** Сопоставляет описание задачи (или три коротких вопроса: язык, тип документов, приоритет) с замерами и характеристиками компьютера, показывая оценку скорости, памяти и причины, почему другие модели не подошли.
+- **Подбирает модели под ваш компьютер и объясняет выбор.** Сопоставляет описание задачи (или три коротких вопроса: язык, тип документов, приоритет) с замерами и характеристиками компьютера, показывая оценку скорости, памяти и причины, почему другие модели не подошли.
 - **Прогоняет их на ваших страницах.** Запускает модели на выборке страниц (или на всём PDF) в изолированных подпроцессах с постраничным кэшем. Поддерживаются PDF, PNG, JPG, WEBP, TIFF и HEIC (фото с iPhone на macOS через `sips`).
 - **Показывает, кто прочитал лучше.** Считает точность там, где есть эталон (чистый текстовый слой PDF или файл `.txt`/`.md` рядом со сканом), и прогоняет четыре детерминированные проверки здоровья вывода там, где эталона нет. Собирает автономный локальный `report.html` со сравнением бок о бок и слепым голосованием.
 - **Даёт отметить, что важно.** `parsebench mark отчёт.pdf` открывает локальную страницу в браузере: щёлкните страницу, чтобы пропустить её, или обведите рамкой область, которую нужно распознать, или шапку, печать и подпись, которые нужно скрыть. Следующие проверки возьмут разметку сами.
@@ -49,30 +47,27 @@
 
 Нужен Python 3.11 или новее. В базовую установку уже входят терминальный интерфейс Textual и CPU-движок `ppocr5_cpu` (ONNX Runtime, 13 MB весов), поэтому всё работает и без видеокарты.
 
+Установите из GitHub с помощью [uv](https://docs.astral.sh/uv/). Запустите `parsebench` и выберите PDF или фото. При первом распознавании загрузятся веса модели.
+
 ```bash
-uv tool install parsebench
-# или
-pipx install parsebench
+uv tool install --python 3.12 "parsebench @ git+https://github.com/SherkhanAI/parsebench.git@main"
+parsebench
 ```
 
-На Apple Silicon добавьте пакет `[all]`, чтобы включить локальные VLM-модели (MLX), разметку страниц (PyTorch + PP-DocLayoutV4), выпрямление перекоса Quad (OpenCV) и адаптер OpenAI-compatible API:
+Базовая установка даёт одну CPU-модель. Для сравнения с локальными VLM на Mac с Apple Silicon используйте расширенную установку.
 
 ```bash
-uv tool install --python 3.12 "parsebench[all]"
-```
-
-Установка свежей версии из ветки `main` на GitHub вместо PyPI:
-
-```bash
-uv tool install --force "parsebench[all] @ git+https://github.com/SherkhanAI/parsebench.git@main"
-# только базовый CPU-вариант с main:
-uv tool install --force "parsebench @ git+https://github.com/SherkhanAI/parsebench.git@main"
-# или через скрипт установки:
-curl -fsSL https://raw.githubusercontent.com/SherkhanAI/parsebench/main/install.sh | sh
+uv tool install --force --python 3.12 "parsebench[all] @ git+https://github.com/SherkhanAI/parsebench.git@main"
 ```
 
 <details>
 <summary>Дополнительные пакеты (extras) и установка из исходников</summary>
+
+```bash
+pipx install "parsebench @ git+https://github.com/SherkhanAI/parsebench.git@main"
+# или
+curl -fsSL https://raw.githubusercontent.com/SherkhanAI/parsebench/main/install.sh | sh
+```
 
 По [`pyproject.toml`](https://github.com/SherkhanAI/parsebench/blob/main/pyproject.toml):
 
@@ -145,7 +140,7 @@ parsebench doctor
 parsebench recommend "сканы счетов на казахском с телефона, быстрее 10 сек" --save parsebench.yaml
 
 # 3. Запустить сравнение моделей в изолированных процессах и открыть report.html
-parsebench eval run ./my_pdfs --combos ppocr5_cpu,paddle_quad,qwen35_4b --lang ru,kk --sample 4 --out .parsebench --open
+parsebench eval run ./my_pdfs --lang ru,kk --sample 4 --out .parsebench --open
 
 # 4. Экспортировать победителя в отдельный Python-код (pipeline.py + runtime)
 parsebench pipeline export .parsebench --winner --out ./ocr_service
@@ -278,6 +273,10 @@ parsebench mark отчёт.pdf --no-open     # только напечатать
 | `granite_500m` | IBM Granite-Docling v2 500M (MLX VLM, вся страница) | Apple Silicon (`[mlx]`, от 6 GB RAM) | 18.8 с/стр |
 | `gemma4_1120` | Gemma-4-12B (MLX 4-bit VLM, `max_soft_tokens=1120`, `repetition_penalty=1.05`) | Apple Silicon (`[mlx]`, от 20 GB RAM) | ~60 с/стр (оценка) |
 | `gemma4_280` | Gemma-4-12B (MLX 4-bit VLM, `max_soft_tokens=280`, базовый для A/B) | Apple Silicon (`[mlx]`, от 20 GB RAM) | ~120 с/стр (оценка) |
+| `qwen35_9b` | Qwen3.5-9B | Apple Silicon (`[mlx]`, ≥16 GB RAM) | ~60 с/стр (оценка) |
+| `chandra2` | Chandra OCR 2 | Apple Silicon (`[mlx]`, ≥12 GB RAM) | ~50 с/стр (оценка) |
+| `ovisocr3` | OvisOCR3 | Apple Silicon (`[mlx]`, ≥8 GB RAM) | ~12 с/стр (оценка) |
+| `deepseek_v41_flash`, `qwen4_max`, `gemini4_hydrogen` | OpenRouter | `[api]` + `OPENROUTER_API_KEY` | [bench_kk](https://github.com/SherkhanAI/parsebench/blob/main/research/bench_kk/RESULTS.md) |
 | `openai_gpt4o_mini` | OpenAI-compatible Vision API (`gpt-4o-mini` или свой `base_url`: vLLM, OpenRouter, Ollama) | Внешний или свой сервер API (`[api]` + ключ или `base_url`) | ~4.5 с/стр (оценка) |
 | `mock_fast` / `mock_loop` / `mock_cjk_leak` | Детерминированные заглушки для тестов (норма, петля повторений, утечка CJK) | Любой CPU (базовая установка, без скачивания) | ~0.1–0.3 с/стр |
 
@@ -287,7 +286,7 @@ parsebench mark отчёт.pdf --no-open     # только напечатать
 
 ## Для AI-агентов
 
-Каждая команда поддерживает `--json`: в stdout идёт только чистый JSON без баннера и ANSI-кодов, а при ошибке возвращается `{"error": {"message", "hint", "code"}}` и ненулевой код выхода.
+Для вызова из агента используйте команды с `--json`. В stdout идёт только JSON без баннера и ANSI-кодов, а при ошибке возвращается `{"error": {"message", "hint", "code"}}` и ненулевой код выхода.
 
 Вместе со [`skills/parsebench/SKILL.md`](https://github.com/SherkhanAI/parsebench/blob/main/skills/parsebench/SKILL.md) и [`MODELS.md`](https://github.com/SherkhanAI/parsebench/blob/main/MODELS.md) агенты вроде **Claude Code, Antigravity, Cursor и Codex** могут проверить компьютер, передать структурированные параметры (`parsebench recommend --schema` / `--intents`), запустить оценку и экспортировать пайплайн:
 
@@ -309,7 +308,7 @@ parsebench mark отчёт.pdf --no-open --json      # строка 1: {"event":
 
 - **Документы остаются локально по умолчанию.** В интерактивной арене облачные модели отключены. Команда `parsebench recommend` не включает облако по тексту запроса — только при явном флаге `--where cloud`. Локальная модель разбора запроса (`t1_student.json`, 0.37 MB на чистом Python) работает оффлайн.
 - **Скачивание весов моделей.** При первом запуске локальной модели (`ppocr5_cpu`, MLX VLM или PyTorch DLA) веса скачиваются с Hugging Face в локальный кэш (`~/.cache/huggingface/hub` или `HF_HUB_CACHE`). У `ppocr5_cpu` ревизии закреплены, а для полностью оффлайн-машин можно указать папку с ONNX-файлами через `PARSEBENCH_CPU_OCR_DIR`. Во время загрузки весов документы никуда не отправляются.
-- **Опциональный внешний API.** Страницы уходят в сеть, только если вы сами выбрали `openai_gpt4o_mini` (или добавили `openai_compat` в `parsebench.yaml`), либо вызвали `recommend --llm` с заданным API-ключом и без ограничения «только локально». Перед отправкой страниц `eval run` печатает предупреждение с адресом сервиса. В `base_url` можно указать и локальный сервер (vLLM или Ollama на `localhost`).
+- **Внешние API.** При выборе `openai_gpt4o_mini`, пресета OpenRouter или своей конфигурации `openai_compat` изображения отправляются на заданный адрес. Проверьте его перед запуском. В режиме `--json` предупреждение не печатается. Команда `recommend --llm` с настроенным API может передать текст задачи и характеристики компьютера. Для локального подбора используйте `--where local`.
 - **Страница разметки.** `parsebench mark` отдаёт страницу только на `127.0.0.1` со случайным токеном в адресе. Картинки страниц рисуются на вашем компьютере и никуда не отправляются.
 - **Передача `report.html`.** HTML-отчёт открывается локально по `file://` без внешних скриптов и CDN, но содержит внутри изображения страниц, распознанный текст и доступные эталоны. Учитывайте это перед тем, как пересылать `report.html`.
 

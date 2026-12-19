@@ -6,6 +6,13 @@ Live catalog: `parsebench model list --json` · Single preset details: `parseben
 
 | Preset ID | Pipeline (`dla/rectify`) | Adapter | Model ID | Key Knobs |
 |---|---|---|---|---|
+| `ppocr5_cpu` | `none/none` | `onnx_cpu` | `PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx` | `det_limit=1280, min_side=2000` |
+| `qwen35_9b` | `none/none` | `mlx_vlm` | `mlx-community/Qwen3.5-9B-MLX-4bit` | `max_side=1450, max_tokens=2600` |
+| `chandra2` | `none/none` | `mlx_vlm` | `mlx-community/chandra-ocr-2-oQ8` | `max_side=1600, max_tokens=4096` |
+| `ovisocr3` | `none/none` | `mlx_vlm` | `fwgpiyawudk/OvisOCR3-mlx-8bit` | `max_side=1800, max_tokens=4096` |
+| `deepseek_v41_flash` | `none/none` | `openai_compat` | `deepseek/deepseek-v4.1-flash` | OpenRouter, `OPENROUTER_API_KEY` |
+| `qwen4_max` | `none/none` | `openai_compat` | `qwen/qwen4-max` | OpenRouter, `OPENROUTER_API_KEY` |
+| `gemini4_hydrogen` | `none/none` | `openai_compat` | `google/gemini-4-hydrogen` | OpenRouter, `OPENROUTER_API_KEY` |
 | `paddle_quad` | `ppv4/quad` | `mlx_vlm` | `mlx-community/PaddleOCR-VL-1.8-8bit` | `pad=8, max_side=1500` |
 | `paddle_bbox` | `ppv4/bbox` | `mlx_vlm` | `mlx-community/PaddleOCR-VL-1.8-8bit` | `pad=8, max_side=1500` |
 | `paddle_whole` | `none/none` | `mlx_vlm` | `mlx-community/PaddleOCR-VL-1.8-8bit` | `prompt="OCR:"` |
