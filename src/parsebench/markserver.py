@@ -255,7 +255,19 @@ class _Handler(BaseHTTPRequestHandler):
 
     do_HEAD = do_GET
 
+    def _read_body(self) -> bytes | None:
+        """Сразу дочитать тело (до MAX_BODY). Иначе ответ об ошибке и закрытие сокета с непрочитанным телом
+        Windows превращает в обрыв соединения (WinError 10053) вместо кода 403/415."""
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return None
+        if not 0 < length <= MAX_BODY:
+            return None
+        return self.rfile.read(length)
+
     def do_POST(self) -> None:
+        body = self._read_body()
         rest = self._route()
         if rest is None:
             return
@@ -274,15 +286,11 @@ class _Handler(BaseHTTPRequestHandler):
         if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
             self._error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Ожидался JSON.")
             return
-        try:
-            length = int(self.headers.get("Content-Length", "0"))
-        except ValueError:
-            length = -1
-        if not 0 < length <= MAX_BODY:
+        if body is None:
             self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Слишком большой или пустой запрос.")
             return
         try:
-            data = json.loads(self.rfile.read(length).decode("utf-8"))
+            data = json.loads(body.decode("utf-8"))
             result = self.session.save(data)
         except (ValueError, UnicodeDecodeError) as exc:
             self._error(HTTPStatus.BAD_REQUEST, f"Разметка не сохранена: {exc}", "Проверьте области и попробуйте ещё раз.")
